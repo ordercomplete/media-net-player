@@ -27,6 +27,7 @@
 .pvbar{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:10px;
   padding:8px 12px;background:linear-gradient(#000c,transparent);color:#e6edf3;z-index:2}
 .pvpos{font-size:13px;color:#9fb0c3;min-width:64px}
+.ab .time,.pvbar .time{color:#9aa4ae}
 .pvcap{flex:1;font-size:14px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pvbtns{display:flex;gap:8px;align-items:center}
 .pvarrow{position:absolute;top:50%;transform:translateY(-50%);z-index:2;background:#ffffff14;border:none;
