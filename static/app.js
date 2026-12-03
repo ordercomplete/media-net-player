@@ -574,18 +574,17 @@ function exitExpand() {
 function expand() {
   const P = PL();
   const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-  // Android: НЕ використовуємо Fullscreen API — система показує банер
-  // «Свайпніть від верхньої межі…». Наш CSS-іммерсив режим робить те саме без банера.
-  if (!isAndroid && P.requestFullscreen) P.requestFullscreen().catch(() => {});
+  // У браузерній вкладці (навіть на Android) — справжній Fullscreen API: тільки він
+  // прибирає адресний рядок. У встановленому PWA рядка немає — вистачає CSS-режиму,
+  // і системний підказковий банер не з'являється взагалі.
+  if (!(isAndroid && standalone) && P.requestFullscreen) P.requestFullscreen().catch(() => {});
   setTimeout(() => {
-    if (standalone && screen.orientation && screen.orientation.lock) {
-      try { screen.orientation.lock("landscape").catch(() => {}); } catch {}
-    }
+    if (screen.orientation && screen.orientation.lock) { try { screen.orientation.lock("landscape").catch(() => {}); } catch {} }
     setTimeout(() => {
       if (window.innerHeight > window.innerWidth) P.classList.add("rot");
       setImm(true); if (imm) { zoom = 1; applyZoom(); }
-    }, isAndroid ? 20 : 350);
-  }, isAndroid ? 0 : 250);
+    }, 350);
+  }, 250);
 }
 $("#fsbtn").onclick = () => {
   const P = PL();
