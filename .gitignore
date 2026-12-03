@@ -7,3 +7,7 @@ extra_roots.json
 webcache/
 __pycache__/
 *.pyc
+
+mobile-android/app/build/
+mobile-android/.gradle/
+mobile-android/local.properties

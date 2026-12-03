@@ -573,9 +573,11 @@ function exitExpand() {
 }
 function expand() {
   const P = PL();
-  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  const embedded = new URLSearchParams(location.search).has("embedded") ||
+                   /NetPlayerApp/i.test(navigator.userAgent);
+  const standalone = embedded || matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   // У браузерній вкладці (навіть на Android) — справжній Fullscreen API: тільки він
-  // прибирає адресний рядок. У встановленому PWA рядка немає — вистачає CSS-режиму,
+  // прибирає адресний рядок. У встановленому PWA/додатку рядка немає — вистачає CSS-режиму,
   // і системний підказковий банер не з'являється взагалі.
   if (!(isAndroid && standalone) && P.requestFullscreen) P.requestFullscreen().catch(() => {});
   setTimeout(() => {
