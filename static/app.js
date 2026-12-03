@@ -17,7 +17,9 @@ const fmtSize = b => b > 1e9 ? (b / 1e9).toFixed(1).replace(".", ",") + " ГБ"
 const fmtDate = t => t ? new Date(t * 1000).toLocaleDateString("uk-UA") : "";
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const baseName = p => p.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || p;
-const hostOf = p => { const m = p.match(/^\\\\([^\\]+)/); return m ? m[1] : "цей ПК"; };
+const hostOf = p => { const m = p.match(/^\\\\([^\\]+)/);
+  if (!m) return STATE.machine || "сервер";
+  return (STATE.hostnames || {})[m[1]] || m[1]; };
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.remove("hidden");
   clearTimeout(toast._h); toast._h = setTimeout(() => t.classList.add("hidden"), 2500); }
 function metaVideo(e) {

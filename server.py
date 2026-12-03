@@ -1,7 +1,7 @@
 """server.py — «Мережевий плеєр»: HTTP-сервер (stdlib). SPEC v1.0, E1.
 Запуск:  python server.py    (порт — settings.json)
 """
-import os, sys, json, time, threading, re
+import os, sys, json, time, re, threading, socket
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 
@@ -14,6 +14,7 @@ SETTINGS = json.load(open(os.path.join(BASE, "settings.json"), encoding="utf-8")
 LOCK = threading.RLock()
 STATE = {"scan_status": "idle", "last_scan": 0, "hosts": [], "roots": [],
          "suggested": [], "counts": {"video": 0, "image": 0, "audio": 0},
+         "hostnames": {}, "machine": socket.gethostname(),
          "version": VERSION, "app_name": SETTINGS.get("app_name", "Мережевий плеєр")}
 FOLDERS = {}   # path -> node
 FILES = {}     # id -> entry
@@ -32,6 +33,7 @@ def _load_sidecars():
         FILES.update(data.get("files", {}))
         STATE["roots"] = data.get("roots", [])
         STATE["suggested"] = data.get("suggested", [])
+        STATE["hostnames"] = data.get("hostnames", {}) or STATE["hostnames"]
         STATE["last_scan"] = data.get("ts", 0)
         _recalc_counts()
     except Exception:
@@ -42,6 +44,16 @@ def _recalc_counts():
     for f in FILES.values():
         c[{"v": "video", "i": "image", "a": "audio"}[f["kind"]]] += 1
     STATE["counts"] = c
+
+def resolve_hostnames(ip_list):
+    hn = dict(STATE.get("hostnames", {}))
+    for ip in set(ip_list):
+        if ip and ip not in hn:
+            try:
+                hn[ip] = socket.gethostbyaddr(ip)[0]
+            except Exception:
+                pass
+    STATE["hostnames"] = hn
 
 def extra_roots_path():
     return os.path.join(BASE, "extra_roots.json")
@@ -98,12 +110,14 @@ def scan_worker():
             STATE["roots"] = rs2
             STATE["suggested"] = suggested
             STATE["hosts"] = hosts
+            resolve_hostnames([h["host"] if isinstance(h, dict) else h for h in hosts])
             _recalc_counts()
             STATE["last_scan"] = time.time()
             STATE["scan_status"] = "idle"
             indexer.save_cache(BASE, CACHE)
             json.dump({"ts": STATE["last_scan"], "roots": STATE["roots"],
-                       "suggested": suggested, "folders": tree["folders"],
+                       "suggested": suggested, "hostnames": STATE["hostnames"],
+                       "folders": tree["folders"],
                        "files": files},
                       open(os.path.join(BASE, "index.json"), "w", encoding="utf-8"),
                       ensure_ascii=False)
@@ -315,6 +329,8 @@ class H(BaseHTTPRequestHandler):
 
 def main():
     _load_sidecars()
+    resolve_hostnames({m.group(1) for r in STATE["roots"]
+                       for m in [re.match(r"^\\\\([^\\]+)", r["path"])] if m})
     port = int(SETTINGS.get("port", 8090))
     try:
         srv = ThreadingHTTPServer(("0.0.0.0", port), H)
