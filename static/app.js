@@ -333,20 +333,22 @@ function pvEnd(e, cancel) {
     img.style.transform = "translateX(0)";
     return;
   }
-  // виїзд поточної → вхід наступної з-за межі (без «стрибка»)
-  img.style.transition = "transform .14s ease-in, opacity .14s ease-in";
-  img.style.opacity = "0.55";
-  img.style.transform = "translateX(" + (dir < 0 ? -w * 0.25 : w * 0.25) + "px)";
+  // виїзд — ПО ПРОДОВЖЕНню руху пальця (не в протилежний бік!), наступна входить з протилежного краю
+  const mag = Math.max(w * 0.35, Math.abs(pvDx) * 0.9);
+  const exitX = dir > 0 ? -mag : mag;
+  img.style.transition = "transform .12s ease-in, opacity .12s ease-in";
+  img.style.opacity = "0.4";
+  img.style.transform = "translateX(" + exitX + "px)";
   setTimeout(() => {
     PV.i = nxt; pvShow();
     img.style.transition = "none";
     img.style.opacity = "0";
-    img.style.transform = "translateX(" + (dir < 0 ? w * 0.25 : -w * 0.25) + "px)";
+    img.style.transform = "translateX(" + (-exitX) + "px)"; // заходити — з протилежного боку
     void img.offsetWidth; // примусовий reflow, щоб перехід точно стартував з нової позиції
-    img.style.transition = "transform .22s ease-out, opacity .22s ease-out";
+    img.style.transition = "transform .24s cubic-bezier(.2,.7,.3,1), opacity .24s ease-out";
     img.style.opacity = "1";
     img.style.transform = "translateX(0)";
-  }, 140);
+  }, 120);
 }
 $("#pv").addEventListener("pointerup", e => pvEnd(e, false));
 $("#pv").addEventListener("pointercancel", e => pvEnd(e, true));
