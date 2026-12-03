@@ -67,8 +67,15 @@ function renderStatus() {
     `${t("status.roots")} ${on} · 🎬 ${c.video ?? "—"} · 🖼 ${c.image ?? "—"} · ♪ ${c.audio ?? "—"}` +
     (age != null ? ` · ${t("status.updated")} ${age < 1 ? t("status.now") : t("status.minago", { n: age })}` : "") + scan;
   $("#refresh").classList.toggle("active", STATE.scan_status === "running");
-  $("#apptitle").textContent = STATE.app_name || t("app.title");
+  applyAppTitle();
   $("#about").innerHTML = t("menu.about", { host: esc(location.host), ver: esc(STATE.version || "") });
+}
+function applyAppTitle() {
+  // назва з settings.json — це дані користувача; типову назву перекладаємо за мовою UI
+  const custom = STATE.app_name && STATE.app_name !== I18N.uk["app.title"];
+  const name = custom ? STATE.app_name : t("app.title");
+  $("#apptitle").textContent = name;
+  document.title = name;
 }
 function renderMenu() {
   const sug = $("#suggested"); sug.innerHTML = "";

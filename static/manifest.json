@@ -1,6 +1,9 @@
 {
+ "lang": "uk",
  "name": "Мережевий плеєр",
+ "name_localized": { "en": "Network Player" },
  "short_name": "Плеєр",
+ "short_name_localized": { "en": "Player" },
  "start_url": "/",
  "display": "standalone",
  "background_color": "#0d1117",
