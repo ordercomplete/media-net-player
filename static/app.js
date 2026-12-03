@@ -300,16 +300,56 @@ $("#pvplay").onclick = () => pvPlay(!PV.timer);
 $("#pvint").onchange = e => { PV.ms = (+e.target.value) * 1000; if (PV.timer) pvPlay(true); };
 $("#pvfit").onclick = () => $("#pvimg").classList.toggle("cover");
 $("#pvimg").onclick = () => { if (pvSwiped) return; $("#pvimg").classList.toggle("cover"); };
-let pvX0 = 0, pvY0 = 0, pvSwiped = false;
-$("#pv").addEventListener("pointerdown", e => { pvX0 = e.clientX; pvY0 = e.clientY; });
-$("#pv").addEventListener("pointerup", e => {
+let pvX0 = 0, pvY0 = 0, pvSwiped = false, pvDx = 0, pvDrag = false;
+const PVI = () => $("#pvimg");
+$("#pv").addEventListener("pointerdown", e => {
   if (e.target.closest(".pvbar")) return;
-  const dx = e.clientX - pvX0, dy = e.clientY - pvY0;
-  if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
-    pvSwiped = true; setTimeout(() => pvSwiped = false, 350); // свайп не має «тапнути» зум
-    pvStep(dx < 0 ? 1 : -1);
-  }
+  pvX0 = e.clientX; pvY0 = e.clientY; pvDx = 0; pvDrag = true;
+  PVI().style.transition = "none";
 });
+$("#pv").addEventListener("pointermove", e => {
+  if (!pvDrag) return;
+  pvDx = e.clientX - pvX0;
+  const atEdge = (pvDx < 0 && PV.i >= PV.list.length - 1) || (pvDx > 0 && PV.i === 0);
+  // картинка йде за пальцем; на межах — «гума» з малим опором
+  PVI().style.transform = "translateX(" + (atEdge ? pvDx * 0.22 : pvDx * 0.7) + "px)";
+});
+function pvEnd(e, cancel) {
+  if (!pvDrag) return;
+  pvDrag = false;
+  const img = PVI(), w = innerWidth;
+  const moved = Math.abs(pvDx) > Math.max(50, w * 0.12) && Math.abs(pvDx) > Math.abs((e.clientY || pvY0) - pvY0);
+  const dir = cancel || !moved ? 0 : (pvDx < 0 ? 1 : -1);
+  if (dir === 0) { // кид назад до місця
+    img.style.transition = "transform .25s cubic-bezier(.2,.8,.3,1)";
+    img.style.transform = "translateX(0)";
+    return;
+  }
+  pvSwiped = true; setTimeout(() => pvSwiped = false, 350); // свайп не має «тапнути» зум
+  const nxt = PV.i + dir;
+  if (nxt < 0 || nxt >= PV.list.length) { // межа: «гума» назад + підказка
+    pvEdgeHint(nxt < 0 ? "first" : "last");
+    img.style.transition = "transform .3s cubic-bezier(.2,.8,.3,1)";
+    img.style.transform = "translateX(0)";
+    return;
+  }
+  // виїзд поточної → вхід наступної з-за межі (без «стрибка»)
+  img.style.transition = "transform .14s ease-in, opacity .14s ease-in";
+  img.style.opacity = "0.55";
+  img.style.transform = "translateX(" + (dir < 0 ? -w * 0.25 : w * 0.25) + "px)";
+  setTimeout(() => {
+    PV.i = nxt; pvShow();
+    img.style.transition = "none";
+    img.style.opacity = "0";
+    img.style.transform = "translateX(" + (dir < 0 ? w * 0.25 : -w * 0.25) + "px)";
+    void img.offsetWidth; // примусовий reflow, щоб перехід точно стартував з нової позиції
+    img.style.transition = "transform .22s ease-out, opacity .22s ease-out";
+    img.style.opacity = "1";
+    img.style.transform = "translateX(0)";
+  }, 140);
+}
+$("#pv").addEventListener("pointerup", e => pvEnd(e, false));
+$("#pv").addEventListener("pointercancel", e => pvEnd(e, true));
 
 /* ---------- audio bar ---------- */
 const AU = $("#abaudio");
