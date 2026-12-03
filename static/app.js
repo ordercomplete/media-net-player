@@ -278,18 +278,24 @@ function pvShow() {
   $("#pvpos").textContent = (PV.i + 1) + " / " + PV.list.length;
   $("#pvcap").textContent = e.title;
 }
-function pvStep(d) { PV.i = (PV.i + d + PV.list.length) % PV.list.length; pvShow(); }
+/* межі галереї: ручне гортання не «загортається», а показує підказку під зображенням */
+function pvEdgeHint(kind) { const e = $("#pvedge"); e.textContent = t("pv." + kind); e.classList.add("show");
+  clearTimeout(pvEdgeHint._h); pvEdgeHint._h = setTimeout(() => e.classList.remove("show"), 1600); }
+function pvStep(d, wrap) {
+  let ni = PV.i + d;
+  if (wrap) ni = (ni + PV.list.length) % PV.list.length;
+  else if (ni < 0 || ni >= PV.list.length) { pvEdgeHint(ni < 0 ? "first" : "last"); return; }
+  PV.i = ni; pvShow();
+}
 function pvPlay(on) {
   clearInterval(PV.timer); PV.timer = null;
   $("#pvplay").textContent = on ? t("pv.pause") : t("pv.slideshow");
   $("#pvplay").classList.toggle("active", on);
-  if (on) PV.timer = setInterval(() => pvStep(1), PV.ms);
+  if (on) PV.timer = setInterval(() => pvStep(1, true), PV.ms); // слайд-шоу йде по колу
 }
 function pvClose() { clearInterval(PV.timer); PV.timer = null; $("#pv").classList.add("hidden");
   $("#pvimg").removeAttribute("src"); }
 $("#pvclose").onclick = pvClose;
-$("#pvprev").onclick = () => pvStep(-1);
-$("#pvnext").onclick = () => pvStep(1);
 $("#pvplay").onclick = () => pvPlay(!PV.timer);
 $("#pvint").onchange = e => { PV.ms = (+e.target.value) * 1000; if (PV.timer) pvPlay(true); };
 $("#pvfit").onclick = () => $("#pvimg").classList.toggle("cover");
@@ -297,7 +303,7 @@ $("#pvimg").onclick = () => $("#pvimg").classList.toggle("cover");
 let pvX0 = 0, pvY0 = 0;
 $("#pv").addEventListener("pointerdown", e => { pvX0 = e.clientX; pvY0 = e.clientY; });
 $("#pv").addEventListener("pointerup", e => {
-  if (e.target.closest(".pvbar") || e.target.closest(".pvarrow")) return;
+  if (e.target.closest(".pvbar")) return;
   const dx = e.clientX - pvX0, dy = e.clientY - pvY0;
   if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) pvStep(dx < 0 ? 1 : -1);
 });
