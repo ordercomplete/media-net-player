@@ -1,0 +1,9 @@
+# локальні дані користувача (шляхи, позиції перегляду, кеші) — не для репозиторію
+settings.json
+index.json
+probe_cache.json
+positions.json
+extra_roots.json
+webcache/
+__pycache__/
+*.pyc

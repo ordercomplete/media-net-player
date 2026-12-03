@@ -1,0 +1,22 @@
+{
+  "port": 8090,
+  "app_name": "Мережевий плеєр",
+  "manual_roots": ["D:\\Media\\Video"],
+  "network": { "enabled": true, "subnet": "192.168.1" },
+  "media_folder_patterns": ["відео", "video", "videos", "видео", "фільми", "films", "movies", "кіно", "кино", "серіали", "serials", "tv", "мультфільми"],
+  "max_scan_depth": 3,
+  "exclude_dirs": ["$recycle.bin", "system volume information", "#recycle", "@eadir", "thumbs", "thumbnail", "node_modules", "found.000", ".git", "app", "program files", "programdata"],
+  "video_ext": [".mkv", ".mp4", ".avi", ".mov", ".webm", ".ts", ".m2ts", ".wmv", ".flv", ".m4v", ".mpg", ".mpeg"],
+  "image_ext": [".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".tif", ".tiff"],
+  "audio_ext": [".mp3", ".wav", ".flac", ".m4a", ".aac", ".ogg", ".opus", ".wma"],
+  "max_walk_depth": 4,
+  "rescan_minutes": 30,
+  "exclude_root_parts": ["\\cache\\", "\\build\\", "node_modules"],
+  "subs_ext": [".srt", ".vtt"],
+  "min_video_size_mb_discovered": 50,
+  "ffprobe": "/usr/bin/ffprobe",
+  "ffmpeg": "/usr/bin/ffmpeg",
+  "transcode_vcodec": "h264_nvenc",
+  "transcode_vbitrate": "4M",
+  "probe_limit_per_scan": 250
+}

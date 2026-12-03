@@ -1,0 +1,667 @@
+/* Мережевий плеєр — UI (E2: папки як на диску + три категорії за типом файлу: відео / зображення / аудіо). */
+"use strict";
+const $ = s => document.querySelector(s);
+const el = (t, cls, html) => { const e = document.createElement(t); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+
+let STATE = {}, POS = {};
+const S = { path: null, q: "", sort: "size", dir: -1 };
+const isTouch = matchMedia("(pointer: coarse)").matches;
+const isAndroid = /android/i.test(navigator.userAgent);
+
+/* ---------- helpers ---------- */
+const fmtDur = s => { if (!s && s !== 0) return ""; s = Math.round(s);
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
+const fmtSize = b => b > 1e9 ? (b / 1e9).toFixed(1).replace(".", ",") + " ГБ"
+  : b > 1e6 ? Math.round(b / 1e6) + " МБ" : Math.round(b / 1e3) + " КБ";
+const fmtDate = t => t ? new Date(t * 1000).toLocaleDateString("uk-UA") : "";
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const baseName = p => p.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || p;
+const hostOf = p => { const m = p.match(/^\\\\([^\\]+)/); return m ? m[1] : "цей ПК"; };
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.remove("hidden");
+  clearTimeout(toast._h); toast._h = setTimeout(() => t.classList.add("hidden"), 2500); }
+function metaVideo(e) {
+  const wo = e.web_ok || {};
+  return `<span class="fmt">${esc(e.container || "")}</span>` + (e.vcodec ? `<span class="fmt">${esc(e.vcodec)}</span>` : "") +
+    (e.duration ? `<span class="fmt">${fmtDur(e.duration)}</span>` : "") + fmtSize(e.size) +
+    (POS[e.id] > 30 && e.duration ? ` <span class="fmt">▶ ${fmtDur(POS[e.id])}</span>` : "") +
+    (wo.direct === false && isAndroid ? ` <span class="fmt fix">🔊 живий потік</span>` : "");
+}
+const countsBadge = n => { const p = [];
+  if (n.v) p.push("🎬 " + n.v); if (n.i) p.push("🖼 " + n.i); if (n.a) p.push("♪ " + n.a);
+  return (p.join(" · ") || "порожня") + (n.size ? " · " + fmtSize(n.size) : ""); };
+function sortArr(a) {
+  const k = S.sort, d = S.dir;
+  return a.sort((x, y) => {
+    let r = 0;
+    if (k === "name") r = String(x.title || x.name).localeCompare(String(y.title || y.name), "uk");
+    else if (k === "date") r = (x.mtime || 0) - (y.mtime || 0);
+    else if (k === "size") r = (x.size || 0) - (y.size || 0);
+    return r * d; });
+}
+
+/* ---------- data ---------- */
+async function loadState() { STATE = await (await fetch("/api/state")).json(); }
+async function loadPos() { try { POS = await (await fetch("/api/positions")).json(); } catch { POS = {}; } }
+async function getFolder(path) {
+  try { return await (await fetch("/api/folder?path=" + encodeURIComponent(path))).json(); } catch { return null; }
+}
+async function getFile(id) {
+  try { const r = await fetch("/api/file/" + id); return r.ok ? await r.json() : null; } catch { return null; }
+}
+async function getFolders() {
+  try { return (await (await fetch("/api/folders")).json()).folders || []; } catch { return []; }
+}
+
+/* ---------- status & menu ---------- */
+function renderStatus() {
+  const c = STATE.counts || {};
+  const age = STATE.last_scan ? Math.round((Date.now() / 1000 - STATE.last_scan) / 60) : null;
+  const scan = STATE.scan_status === "running" ? " · сканування…" :
+    (String(STATE.scan_status).startsWith("error") ? " · " + STATE.scan_status : "");
+  const on = (STATE.roots || []).filter(r => r.online).length;
+  $("#statusline").textContent =
+    `джерел ${on} · 🎬 ${c.video ?? "—"} · 🖼 ${c.image ?? "—"} · ♪ ${c.audio ?? "—"}` +
+    (age != null ? ` · оновлено ${age < 1 ? "щойно" : age + " хв тому"}` : "") + scan;
+  $("#refresh").classList.toggle("active", STATE.scan_status === "running");
+  $("#apptitle").textContent = STATE.app_name || "Мережевий плеєр";
+  $("#about").innerHTML = `Сервер: <b>${esc(location.host)}</b> · версія ${esc(STATE.version || "")}`;
+}
+function renderMenu() {
+  const sug = $("#suggested"); sug.innerHTML = "";
+  (STATE.suggested || []).forEach(p => {
+    const row = el("div", "r"); row.append(el("span", null, esc(p)));
+    const b = el("button", "btn", "+ Додати");
+    b.onclick = async () => { await fetch("/api/sources", { method: "POST", body: JSON.stringify({ add: p }) }); pollScan(); };
+    const x = el("button", "btn", "×");
+    x.onclick = async () => { await fetch("/api/sources", { method: "POST", body: JSON.stringify({ remove: p }) }); pollScan(); };
+    row.append(b, x); sug.appendChild(row);
+  });
+  const rl = $("#rootslist"); rl.innerHTML = "";
+  (STATE.roots || []).forEach(r => {
+    const row = el("div", "r" + (r.online ? "" : " off"));
+    row.append(el("span", null, (r.online ? "🟢 " : "⚠ офлайн: ") + esc(r.path)));
+    if (!r.manual) { const x = el("button", "btn", "×");
+      x.onclick = async () => { await fetch("/api/sources", { method: "POST", body: JSON.stringify({ remove: r.path }) }); pollScan(); };
+      row.append(x); }
+    rl.appendChild(row);
+  });
+}
+
+/* ---------- навігація ---------- */
+let FMAP = new Map();
+async function rebuildFMAP() { FMAP = new Map((await getFolders()).map(n => [n.path, n])); }
+function go(path) {
+  S.path = path;
+  history.replaceState(null, "", path == null ? "/" : "/#f/" + encodeURIComponent(path));
+  renderContent(); window.scrollTo(0, 0);
+}
+
+/* ---------- home: кореневі папки ---------- */
+async function renderHome(main) {
+  const roots = STATE.roots || [];
+  if (!roots.filter(r => r.online).length) {
+    main.append(el("div", "empty", "Немає доступних джерел. Перевір шари в мережі та натисни ⟳."));
+    return;
+  }
+  const grid = el("div", "fgrid");
+  const empty = n => !n || (n.v + n.i + n.a) === 0;
+  const shown = roots.filter(r => !r.online || !empty(FMAP.get(r.path)));
+  const sz = n => (n && n.size) || 0, mt = n => (n && n.mtime) || 0, nm = (r, n) => (n && n.name) || baseName(r.path);
+  const rs = [...shown].sort((a, b) => {
+    const na = FMAP.get(a.path), nb = FMAP.get(b.path);
+    let v = 0;
+    if (S.sort === "date") v = mt(na) - mt(nb);
+    else if (S.sort === "name") v = nm(a, na).localeCompare(nm(b, nb), "uk");
+    else v = sz(na) - sz(nb);
+    return v * S.dir || nm(a, na).localeCompare(nm(b, nb), "uk");
+  });
+  for (const r of rs) { const nd = FMAP.get(r.path);
+    const card = el("div", "fcard" + (r.online ? "" : " off"));
+    card.append(el("div", "ficon", r.online ? "📁" : "⚠"));
+    const meta = el("div", "fmeta");
+    meta.append(el("div", "fname", esc(nd ? nd.name : baseName(r.path))));
+    const sub = el("div", "fsub");
+    sub.textContent = hostOf(r.path) + " · " + (r.online ? countsBadge(nd || { v: 0, i: 0, a: 0, size: 0 }) : "офлайн");
+    meta.append(sub);
+    card.append(meta);
+    if (r.online) card.onclick = () => go(r.path);
+    grid.append(card);
+  }
+  main.append(grid);
+}
+
+/* ---------- folder view ---------- */
+async function renderFolder(main, path) {
+  const data = await getFolder(path);
+  if (!data || data.error || !data.node) { main.append(el("div", "empty", "Папку не знайдено — натисни ⟳.")); return; }
+  const { node, sub, files } = data;
+  const crumb = el("div", "crumb");
+  const chain = []; let cur = node;
+  while (cur) { chain.unshift(cur); cur = cur.parent ? (FMAP.get(cur.parent) || null) : null; }
+  if (chain.length < 2) crumb.append(el("span", "here", esc(node.name)));
+  else chain.forEach(n => { const b = el("button", "cb", esc(n.name));
+    b.onclick = () => go(n.path); crumb.append(b, el("span", "sep", "/")); });
+  main.append(crumb);
+  const hsub = el("div", "fhead-sub");
+  hsub.textContent = hostOf(node.path) + " · " + countsBadge(node);
+  main.append(hsub);
+  if (sub.length) {
+    const subf = sub.filter(n => (n.v + n.i + n.a) > 0);
+    main.append(el("div", "sect-h", `📁 Папки <span class="badge">${subf.length}</span>`));
+    sortArr(subf.map(n => ({ title: n.name, mtime: n.mtime, size: n.size, _n: n }))).forEach(r => {
+      const row = el("div", "brow folder");
+      row.append(el("span", "go", "📁"));
+      const nm = el("span", "nm");
+      nm.append(el("div", "bname", esc(r._n.name)), el("div", "bmt", countsBadge(r._n)));
+      row.append(nm); row.onclick = () => go(r._n.path);
+      main.append(row);
+    });
+  }
+  const vids = files.filter(f => f.kind === "v");
+  const imgs = files.filter(f => f.kind === "i");
+  const auds = files.filter(f => f.kind === "a");
+  if (vids.length) {
+    main.append(el("div", "sect-h", `🎬 Відео <span class="badge">${vids.length}</span>`));
+    sortArr([...vids]).forEach(e => main.append(videoRow(e)));
+  }
+  if (imgs.length) {
+    const sorted = sortArr([...imgs]);
+    const h = el("div", "sect-h", `🖼 Зображення <span class="badge">${imgs.length}</span>`);
+    const play = el("button", "btn", "▶ Слайд-шоу");
+    play.onclick = () => pvOpen(sorted, 0, true);
+    const sel = el("select", "btn");
+    [["3", "3 с"], ["5", "5 с"], ["10", "10 с"]].forEach(([v, l]) => { const o = el("option", null, l); o.value = v; sel.append(o); });
+    sel.value = String(PV.ms / 1000);
+    sel.onchange = e => { PV.ms = (+e.target.value) * 1000; };
+    h.append(play, sel);
+    main.append(h);
+    const grid = el("div", "pgrid");
+    sorted.forEach((e, i) => {
+      const th = el("div", "pth");
+      const im = el("img"); im.loading = "lazy"; im.src = "/file/" + e.id; im.alt = e.title;
+      th.append(im);
+      th.onclick = () => pvOpen(sorted, i);
+      grid.append(th);
+    });
+    main.append(grid);
+  }
+  if (auds.length) {
+    main.append(el("div", "sect-h", `♪ Аудіо <span class="badge">${auds.length}</span>`));
+    sortArr([...auds]).forEach(e => main.append(audioRow(e)));
+  }
+  if (!sub.length && !files.length) main.append(el("div", "empty", "Порожня папка."));
+}
+function videoRow(e) {
+  const row = el("div", "brow");
+  row.append(el("span", "go", "▶"));
+  const nm = el("span", "nm");
+  nm.append(el("div", "bname", esc(e.title)));
+  nm.append(el("div", "bmt", metaVideo(e) + (e.mtime ? " · " + fmtDate(e.mtime) : "")));
+  row.append(nm);
+  row.onclick = () => openPlayer(e.id, e);
+  row.oncontextmenu = ev => { ev.preventDefault();
+    navigator.clipboard?.writeText(location.origin + "/p/" + e.id).then(() => toast("Посилання скопійовано")); };
+  return row;
+}
+function audioRow(e) {
+  const row = el("div", "brow");
+  row.append(el("span", "go", "♪"));
+  const nm = el("span", "nm");
+  nm.append(el("div", "bname", esc(e.title)),
+    el("div", "bmt", `<span class="fmt">${esc((e.name.split(".").pop() || "").toUpperCase())}</span>` + fmtSize(e.size)));
+  row.append(nm);
+  row.onclick = () => abOpen(e);
+  return row;
+}
+
+/* ---------- search ---------- */
+async function renderSearch(main, q) {
+  const d = await (await fetch("/api/search?q=" + encodeURIComponent(q))).json();
+  if (d.folders && d.folders.length) {
+    const dfs = d.folders.filter(n => (n.v + n.i + n.a) > 0);
+    main.append(el("div", "sect-h", `📁 Папки <span class="badge">${dfs.length}</span>`));
+    dfs.forEach(n => { const row = el("div", "brow folder");
+      row.append(el("span", "go", "📁"));
+      const nm = el("span", "nm");
+      nm.append(el("div", "bname", esc(n.name)), el("div", "bmt", countsBadge(n)));
+      row.append(nm);
+      row.onclick = () => go(n.path); main.append(row); });
+  }
+  for (const [k, label] of [["v", "🎬 Відео"], ["i", "🖼 Зображення"], ["a", "♪ Аудіо"]]) {
+    const fs = d.files.filter(f => f.kind === k);
+    if (!fs.length) continue;
+    main.append(el("div", "sect-h", `${label} <span class="badge">${fs.length}</span>`));
+    fs.forEach(e => {
+      if (k === "v") main.append(videoRow(e));
+      else if (k === "a") main.append(audioRow(e));
+      else { const row = el("div", "brow");
+        row.append(el("span", "go", "🖼"), el("span", "nm", el("div", "bname", esc(e.title))));
+        row.onclick = () => pvOpen(fs, fs.findIndex(x => x.id === e.id));
+        main.append(row); }
+    });
+  }
+  if (!d.files.length && !(d.folders || []).length) main.append(el("div", "empty", "Нічого не знайдено."));
+}
+
+async function renderContent() {
+  const main = $("#content"); main.innerHTML = ""; main.className = "";
+  const q = S.q.trim().toLowerCase();
+  if (q) return renderSearch(main, q);
+  if (S.path == null) return renderHome(main);
+  return renderFolder(main, S.path);
+}
+
+/* ---------- photo viewer + slideshow ---------- */
+let PV = { list: [], i: 0, timer: null, ms: 5000 };
+function pvOpen(list, i, slideshow) {
+  if (!list.length) return;
+  PV.list = list; PV.i = Math.max(0, i || 0);
+  $("#pv").classList.remove("hidden");
+  $("#pvint").value = String(PV.ms / 1000);
+  pvShow();
+  if (slideshow) pvPlay(true);
+}
+function pvShow() {
+  const e = PV.list[PV.i]; if (!e) return pvClose();
+  $("#pvimg").src = "/file/" + e.id;
+  $("#pvpos").textContent = (PV.i + 1) + " / " + PV.list.length;
+  $("#pvcap").textContent = e.title;
+}
+function pvStep(d) { PV.i = (PV.i + d + PV.list.length) % PV.list.length; pvShow(); }
+function pvPlay(on) {
+  clearInterval(PV.timer); PV.timer = null;
+  $("#pvplay").textContent = on ? "⏸ Пауза" : "▶ Слайд-шоу";
+  $("#pvplay").classList.toggle("active", on);
+  if (on) PV.timer = setInterval(() => pvStep(1), PV.ms);
+}
+function pvClose() { clearInterval(PV.timer); PV.timer = null; $("#pv").classList.add("hidden");
+  $("#pvimg").removeAttribute("src"); }
+$("#pvclose").onclick = pvClose;
+$("#pvprev").onclick = () => pvStep(-1);
+$("#pvnext").onclick = () => pvStep(1);
+$("#pvplay").onclick = () => pvPlay(!PV.timer);
+$("#pvint").onchange = e => { PV.ms = (+e.target.value) * 1000; if (PV.timer) pvPlay(true); };
+$("#pvfit").onclick = () => $("#pvimg").classList.toggle("cover");
+$("#pvimg").onclick = () => $("#pvimg").classList.toggle("cover");
+let pvX0 = 0, pvY0 = 0;
+$("#pv").addEventListener("pointerdown", e => { pvX0 = e.clientX; pvY0 = e.clientY; });
+$("#pv").addEventListener("pointerup", e => {
+  if (e.target.closest(".pvbar") || e.target.closest(".pvarrow")) return;
+  const dx = e.clientX - pvX0, dy = e.clientY - pvY0;
+  if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) pvStep(dx < 0 ? 1 : -1);
+});
+
+/* ---------- audio bar ---------- */
+const AU = $("#abaudio");
+function abOpen(e) {
+  $("#ab").classList.remove("hidden");
+  $("#abtitle").textContent = e.title;
+  AU.src = "/file/" + e.id; AU.play().catch(() => {});
+}
+$("#abplay").onclick = () => { AU.paused ? AU.play() : AU.pause(); };
+AU.addEventListener("play", () => $("#abplay").innerHTML = "&#10074;&#10074;");
+AU.addEventListener("pause", () => $("#abplay").innerHTML = "&#9654;");
+AU.addEventListener("timeupdate", () => {
+  if (AU.duration) { $("#abseek").value = Math.round(AU.currentTime / AU.duration * 1000);
+    $("#abtime").textContent = fmtDur(AU.currentTime) + " / " + fmtDur(AU.duration); }
+});
+$("#abseek").oninput = e => { if (AU.duration) AU.currentTime = e.target.value / 1000 * AU.duration; };
+$("#abclose").onclick = () => { AU.pause(); AU.removeAttribute("src"); AU.load(); $("#ab").classList.add("hidden"); };
+
+/* ---------- player ---------- */
+const V = $("#video");
+let curId = null, curEntry = null, pendingResume = 0, triedStream = false,
+    liveMode = false, liveStart = 0, lastSeekAt = 0, dragF = null;
+
+function totalDur() {
+  const e = (curEntry && curEntry.duration) || 0;
+  if (liveMode) return e || (V.duration && isFinite(V.duration) ? V.duration : 0);
+  return (V.duration && isFinite(V.duration)) ? V.duration : e;
+}
+function globalT() { return liveMode ? liveStart + V.currentTime : V.currentTime; }
+function playUrl(id, from) {
+  const wo = (curEntry && curEntry.web_ok) || { direct: true };
+  liveMode = wo.direct === false && isAndroid; // Windows грає оригінал прямо; live — лише де браузер не тягне
+  liveStart = liveMode ? (from || 0) : 0;
+  return liveMode ? "/live/" + id + "?t=" + Math.floor(liveStart) : "/video/" + id;
+}
+async function openPlayer(id, ent) {
+  const e = ent || await getFile(id); if (!e) return;
+  curId = id; curEntry = e; triedStream = false;
+  zoom = 1; imm = false; $("#player").classList.remove("imm");
+  V.style.transform = ""; V.classList.remove("cover");
+  $("#player").classList.remove("hidden");
+  $("#ptitle").textContent = e.title;
+  history.replaceState(null, "", "/p/" + id);
+  clearTracks(); buildCC(e);
+  pendingResume = POS[id] > 30 ? POS[id] : 0;
+  startSrc(playUrl(id, pendingResume));
+  wake();
+}
+function liveSeek(sec) {
+  if (!curId) return;
+  if (Date.now() - lastSeekAt < 800) return;
+  lastSeekAt = Date.now();
+  sec = Math.max(0, Math.min(sec, totalDur() || 1e9));
+  liveStart = sec;
+  V.pause();
+  V.src = "/live/" + curId + "?t=" + Math.floor(sec);
+  V.currentTime = 0;
+  V.play().catch(() => {});
+}
+function startSrc(url) {
+  V.src = url; V.load();
+  if (pendingResume && !liveMode) { // авто-продовження без банерів
+    V.addEventListener("loadedmetadata", () => { try { V.currentTime = pendingResume; } catch {} }, { once: true });
+  }
+  V.play().catch(() => {});
+}
+function closePlayer() {
+  savePos();
+  setImm(false); PL().classList.remove("rot"); zoom = 1; V.style.transform = "";
+  $("#player").classList.add("hidden", "idle");
+  V.pause(); V.removeAttribute("src"); V.load();
+  if (document.fullscreenElement) document.exitFullscreen();
+  history.replaceState(null, "", S.path == null ? "/" : "/#f/" + encodeURIComponent(S.path));
+  curId = null; curEntry = null; liveMode = false;
+  renderContent();
+}
+function savePos() { if (curId && V.currentTime > 5 && !V.ended)
+  fetch("/api/positions", { method: "POST", body: JSON.stringify({ id: curId, pos: V.currentTime }) }); }
+function clearTracks() { V.querySelectorAll("track").forEach(t => t.remove()); }
+function buildCC(e) {
+  const menu = $("#ccmenu"); menu.innerHTML = "";
+  const off = el("button", "on", "Вимк"); off.onclick = () => { clearTracks(); setCC("off"); };
+  menu.append(off);
+  (e.subs || []).forEach((f, k) => {
+    const b = el("button", null, esc(f.split("\\").pop().split(".").slice(0, -1).join(".")));
+    b.onclick = () => { clearTracks();
+      const tr = el("track"); tr.kind = "subtitles"; tr.srclang = "und"; tr.label = "sub" + k;
+      tr.src = `/sub/${e.id}/${k}`; tr.default = true; V.append(tr); setCC(String(k)); };
+    menu.append(b);
+  });
+  $("#ccbtn").style.display = (e.subs || []).length ? "" : "none";
+}
+function setCC(k) { $("#ccbtn").classList.toggle("active", k !== "off"); $("#ccmenu").classList.add("hidden"); }
+$("#pclose").onclick = closePlayer;
+
+/* ---------- масштаб жестами: магніт 1 = верх/низ, магніт 2 = ліво/право ---------- */
+let zoom = 1, imm = false, pinched = false, prevDist = 0, immRatio = 1;
+const PL = () => $("#player");
+const pts = new Map();
+function stageBox() { const b = $("#stage").getBoundingClientRect(); return { w: b.width, h: b.height }; }
+function vAspect() { return (V.videoWidth && V.videoHeight) ? V.videoWidth / V.videoHeight : 16 / 9; }
+function applyZoom() { V.style.transform = (imm || Math.abs(zoom - 1) > 0.01) ? "scale(" + zoom + ")" : ""; }
+function setImm(on) {
+  if (imm === on) return;
+  const before = stageBox().h;
+  PL().classList.toggle("imm", on); imm = on;
+  const after = stageBox().h;
+  if (on && before && after) immRatio = before / after;
+  if (before && after) zoom = zoom * (before / after); // той самий візуальний розмір кадру до і після переходу
+  if (!isFinite(zoom)) zoom = 1;
+  applyZoom();
+}
+function stageFillZoom() { const s = stageBox(); return s.h * vAspect() / s.w; }
+function widthFillZoom() { const s = stageBox(); return s.w / (s.h * vAspect()); }
+function pDist() { const a = [...pts.values()];
+  return a.length < 2 ? 0 : Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); }
+$("#stage").addEventListener("pointerdown", e => {
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pts.size > 2) { const keep = [...pts.keys()].slice(-2);
+    for (const k of [...pts.keys()]) if (!keep.includes(k)) pts.delete(k); }
+  prevDist = pts.size >= 2 ? pDist() : 0;
+});
+$("#stage").addEventListener("pointermove", e => {
+  if (!pts.has(e.pointerId)) return;
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pts.size >= 2) {
+    const d = pDist();
+    if (prevDist > 0 && d > 0) {
+      pinched = true;
+      let z = zoom * d / prevDist;
+      if (!isFinite(z)) z = 1;
+      z = Math.min(4, Math.max(imm ? 0.45 : 1, z));
+      if (!imm && z > 1.03 && stageFillZoom() <= 1.05) setImm(true);
+      zoom = z; applyZoom();
+    }
+    prevDist = d;
+  }
+});
+function ptUp(e) {
+  pts.delete(e.pointerId);
+  if (pts.size < 2) prevDist = 0;
+  if (pinched) setTimeout(() => pinched = false, 250);
+  if (pts.size !== 0) return;
+  if (imm) {
+    const zw = widthFillZoom();
+    if (zw > 1.05 && Math.abs(zoom - zw) < 0.09 * zw) zoom = zw;
+    else if (zoom / immRatio >= 0.85) zoom = 1;
+    else { setImm(false); if (zoom < 1.07) zoom = 1; }
+  } else {
+    const zf = stageFillZoom();
+    if (zf > 1.05 && Math.abs(zoom - zf) < 0.09 * zf) zoom = zf;
+    else if (zoom < 1.07) zoom = 1;
+  }
+  applyZoom();
+}
+$("#stage").addEventListener("pointerup", ptUp);
+$("#stage").addEventListener("pointercancel", ptUp);
+$("#fitbtn").onclick = () => {
+  if (stageFillZoom() <= 1.05) { setImm(!imm); if (imm) { zoom = 1; applyZoom(); } }
+  else V.classList.toggle("cover");
+  wake();
+};
+
+/* авто-сейз панелі */
+let idleT = null;
+function wake() {
+  $("#player").classList.remove("idle");
+  clearTimeout(idleT);
+  idleT = setTimeout(() => { if (!V.paused) $("#player").classList.add("idle"); }, 3000);
+}
+["pointermove", "pointerdown", "keydown"].forEach(ev =>
+  $("#player").addEventListener(ev, () => wake()));
+$("#stage").addEventListener("click", e => {
+  if (pinched || e.target.id === "bigplay") return;
+  if (isTouch && $("#player").classList.contains("idle")) { wake(); return; }
+  V.paused ? V.play() : V.pause();
+});
+
+$("#playpause").onclick = () => V.paused ? V.play() : V.pause();
+document.querySelectorAll("[data-a]").forEach(b => b.onclick = () => {
+  const a = b.dataset.a;
+  if (a === "back10") { const t = globalT() - 10; liveMode ? liveSeek(t) : V.currentTime = Math.max(0, t); }
+  if (a === "fwd10") { const t = globalT() + 10; liveMode ? liveSeek(t) : V.currentTime = Math.min(totalDur() || 1e9, t); }
+  if (a === "play") { V.paused ? V.play() : V.pause(); }
+  wake();
+});
+V.addEventListener("play", () => { $("#bigplay").classList.add("off"); $("#playpause").innerHTML = "&#10074;&#10074;"; wake(); });
+V.addEventListener("pause", () => { $("#bigplay").classList.remove("off"); $("#playpause").innerHTML = "&#9654;"; wake(); });
+$("#bigplay").onclick = () => V.play();
+
+let lastSave = 0;
+V.addEventListener("timeupdate", () => {
+  const d = totalDur(), t = dragF != null ? dragF * d : globalT();
+  $("#tcur").textContent = fmtDur(t);
+  $("#tdur").textContent = fmtDur(d);
+  if (d && dragF == null) $("#fill").style.width = (globalT() / d * 100) + "%",
+    $("#knob").style.left = (globalT() / d * 100) + "%";
+  if (Date.now() - lastSave > 5000) { lastSave = Date.now(); savePos(); }
+});
+V.addEventListener("loadedmetadata", () => { $("#tdur").textContent = fmtDur(totalDur()); });
+V.addEventListener("progress", () => {
+  const b = $("#bufs"); b.innerHTML = ""; const d = totalDur(); if (!d) return;
+  const off = liveMode ? liveStart : 0;
+  for (let i = 0; i < V.buffered.length; i++) {
+    const seg = el("i"); seg.style.left = ((off + V.buffered.start(i)) / d * 100) + "%";
+    seg.style.width = ((V.buffered.end(i) - V.buffered.start(i)) / d * 100) + "%";
+    b.append(seg);
+  }
+});
+V.addEventListener("ended", () => { fetch("/api/positions", { method: "POST", body: JSON.stringify({ id: curId, pos: 0 }) }); });
+V.addEventListener("error", () => {
+  if (!curId || triedStream || liveMode) return;
+  triedStream = true;
+  liveStart = globalT(); liveMode = true;
+  V.src = "/live/" + curId + "?t=" + Math.floor(liveStart); V.play().catch(() => {});
+});
+
+/* timeline seek: кулька йде за пальцем миттєво, перемотка — при відпусканні */
+const tl = $("#tl");
+function tlFrac(clientX, clientY) {
+  const r = tl.getBoundingClientRect();
+  if (PL().classList.contains("rot")) return Math.min(1, Math.max(0, (clientY - r.top) / r.height));
+  return Math.min(1, Math.max(0, (clientX - r.left) / r.width));
+}
+function paintDrag() {
+  $("#fill").style.width = (dragF * 100) + "%";
+  $("#knob").style.left = (dragF * 100) + "%";
+  $("#tcur").textContent = fmtDur(dragF * totalDur());
+}
+let dragging = false;
+tl.addEventListener("pointerdown", e => {
+  dragging = true; dragF = tlFrac(e.clientX, e.clientY); paintDrag();
+  if (tl.setPointerCapture) { try { tl.setPointerCapture(e.pointerId); } catch {} }
+});
+tl.addEventListener("pointermove", e => {
+  const f = tlFrac(e.clientX, e.clientY);
+  if (dragging) { dragF = f; paintDrag(); }
+  const tip = $("#tip"); tip.classList.remove("hidden");
+  tip.style.left = (f * 100) + "%"; tip.textContent = fmtDur(f * (totalDur() || 0));
+});
+tl.addEventListener("pointerleave", () => $("#tip").classList.add("hidden"));
+function commitSeek() {
+  if (!dragging) return;
+  dragging = false;
+  const d = totalDur(), target = (dragF != null ? dragF : 0) * d;
+  dragF = null;
+  if (!d) return;
+  if (liveMode) liveSeek(target); else V.currentTime = target;
+}
+tl.addEventListener("pointerup", commitSeek);
+tl.addEventListener("pointercancel", () => { dragging = false; dragF = null; });
+window.addEventListener("pointerup", commitSeek);
+
+/* volume */
+$("#vol").oninput = e => { V.volume = +e.target.value; V.muted = false; };
+$("#mute").onclick = () => { V.muted = !V.muted; };
+V.addEventListener("volumechange", () => {
+  $("#mute").innerHTML = (V.muted || V.volume === 0) ? "&#128263;" : V.volume < .5 ? "&#128265;" : "&#128266;";
+});
+
+/* speed */
+const speeds = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+speeds.forEach(s => { const b = el("button", s === 1 ? "on" : "", s + "x");
+  b.onclick = () => { V.playbackRate = s; $("#speedlbl").textContent = s + "x";
+    $("#speedmenu").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+    $("#speedmenu").classList.add("hidden"); };
+  $("#speedmenu").append(b); });
+$("#speedbtn").onclick = () => $("#speedmenu").classList.toggle("hidden");
+
+/* pip + fullscreen */
+$("#pipbtn").onclick = () => { try { V.requestPictureInPicture(); } catch { } };
+function exitExpand() {
+  setImm(false);
+  PL().classList.remove("rot");
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  if (screen.orientation && screen.orientation.unlock) { try { screen.orientation.unlock(); } catch {} }
+  zoom = 1; applyZoom();
+}
+function expand() {
+  const P = PL();
+  if (P.requestFullscreen) P.requestFullscreen().catch(() => {});
+  setTimeout(() => {
+    if (screen.orientation && screen.orientation.lock) { try { screen.orientation.lock("landscape").catch(() => {}); } catch {} }
+    setTimeout(() => {
+      if (window.innerHeight > window.innerWidth) P.classList.add("rot");
+      setImm(true); if (imm) { zoom = 1; applyZoom(); }
+    }, 350);
+  }, 250);
+}
+$("#fsbtn").onclick = () => {
+  const P = PL();
+  (P.classList.contains("imm") || P.classList.contains("rot") || document.fullscreenElement) ? exitExpand() : expand();
+};
+window.addEventListener("resize", () => {
+  const P = PL();
+  if (P.classList.contains("rot") && window.innerWidth > window.innerHeight) P.classList.remove("rot");
+});
+document.addEventListener("fullscreenchange", () => {
+  if (!document.fullscreenElement) { zoom = 1; imm = false; PL().classList.remove("imm", "rot"); V.style.transform = ""; }
+});
+
+/* keyboard */
+document.addEventListener("keydown", e => {
+  if (!$("#help").classList.contains("hidden")) {
+    if (e.key === "Escape") $("#help").classList.add("hidden");
+    return;
+  }
+  if (!$("#pv").classList.contains("hidden")) {
+    if (e.key === "ArrowLeft") pvStep(-1);
+    else if (e.key === "ArrowRight") pvStep(1);
+    else if (e.key === " ") { e.preventDefault(); pvPlay(!PV.timer); }
+    else if (e.key === "Escape") pvClose();
+    return;
+  }
+  if (!$("#player").classList.contains("hidden")) {
+    if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+    const k = e.key;
+    if (k === " ") { e.preventDefault(); V.paused ? V.play() : V.pause(); }
+    else if (k === "ArrowLeft") { const t = globalT() - (e.shiftKey ? 60 : 10); liveMode ? liveSeek(t) : V.currentTime = Math.max(0, t); }
+    else if (k === "ArrowRight") { const t = globalT() + (e.shiftKey ? 60 : 10); liveMode ? liveSeek(t) : V.currentTime = Math.min(totalDur() || 1e9, t); }
+    else if (k === "ArrowUp") { V.volume = Math.min(1, V.volume + .1); $("#vol").value = V.volume; }
+    else if (k === "ArrowDown") { V.volume = Math.max(0, V.volume - .1); $("#vol").value = V.volume; }
+    else if (k === "f" || k === "F" || k === "ф") $("#fsbtn").click();
+    else if (k === "m" || k === "M") V.muted = !V.muted;
+    else if (k === "Escape") closePlayer();
+    wake();
+    return;
+  }
+  if (e.key === "Escape" && S.path != null) {
+    getFolder(S.path).then(d => go(d && d.node && d.node.parent ? d.node.parent : null));
+  }
+});
+window.addEventListener("beforeunload", savePos);
+
+/* ---------- top-level controls ---------- */
+let qh = null;
+$("#search").oninput = e => { clearTimeout(qh); qh = setTimeout(() => { S.q = e.target.value; renderContent(); }, 200); };
+$("#search").onkeydown = e => { if (e.key === "Escape") { e.target.value = ""; S.q = ""; renderContent(); } };
+$("#sort").onchange = e => { S.sort = e.target.value; renderContent(); };
+$("#dir").onclick = () => { S.dir *= -1; $("#dir").innerHTML = S.dir === 1 ? "&#9650;" : "&#9660;"; renderContent(); };
+$("#brand").onclick = () => { S.q = ""; $("#search").value = ""; go(null); };
+$("#menubtn").onclick = e => { e.stopPropagation(); $("#menu").classList.toggle("hidden"); };
+document.addEventListener("click", e => {
+  if (!e.target.closest(".menuwrap")) $("#menu").classList.add("hidden");
+  if (!e.target.closest(".popwrap")) document.querySelectorAll(".pop").forEach(p => p.classList.add("hidden"));
+});
+$("#themechk").onchange = e => document.body.classList.toggle("light", e.target.checked);
+$("#helpbtn").onclick = () => $("#help").classList.remove("hidden");
+$("#helpclose").onclick = () => $("#help").classList.add("hidden");
+$("#help").addEventListener("click", e => { if (e.target.id === "help") $("#help").classList.add("hidden"); });
+$("#refresh").onclick = async () => { await fetch("/api/refresh", { method: "POST" }); renderStatus(); pollScan(); };
+async function pollScan() {
+  const t0 = Date.now();
+  while (Date.now() - t0 < 300000) {
+    await new Promise(r => setTimeout(r, 2500));
+    await loadState(); renderStatus(); renderMenu();
+    await rebuildFMAP(); renderContent();
+    if (STATE.scan_status === "idle") return;
+  }
+}
+
+/* ---------- boot ---------- */
+(async function () {
+  await loadState(); await loadPos(); await rebuildFMAP();
+  renderStatus(); renderMenu();
+  const m = location.pathname.match(/^\/p\/([0-9a-f]{6,40})$/);
+  const hm = location.hash.match(/^#f\/(.+)$/);
+  if (hm) S.path = decodeURIComponent(hm[1]);
+  renderContent();
+  if (m) { for (let i = 0; i < 10 && !(await getFile(m[1])); i++) {
+      await new Promise(r => setTimeout(r, 1500)); await rebuildFMAP(); }
+    openPlayer(m[1]); }
+  setInterval(async () => { await loadState(); renderStatus(); }, 30000);
+})();

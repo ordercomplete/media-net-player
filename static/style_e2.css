@@ -1,0 +1,50 @@
+
+/* ===== E2: папки + три категорії файлів ===== */
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-top:14px}
+.fcard{background:var(--card,#161b22);border:1px solid var(--border,#2a3140);border-radius:14px;
+  padding:16px;display:flex;gap:14px;align-items:center;cursor:pointer;transition:transform .12s,border-color .12s}
+.fcard:hover{transform:translateY(-2px);border-color:var(--accent,#3b82f6)}
+.fcard.off{opacity:.45;cursor:default}
+.fcard .ficon{font-size:34px}
+.fcard .fname{font-weight:600;font-size:16px}
+.fcard .fsub{color:var(--muted-foreground,#8b949e);font-size:13px;margin-top:3px}
+.crumb{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:14px 0 2px;font-size:15px}
+.crumb .cb{background:none;border:none;color:var(--accent,#3b82f6);font-size:15px;cursor:pointer;padding:2px 4px}
+.crumb .sep{color:#5b6470}
+.crumb .here{font-weight:700}
+.fhead-sub{color:var(--muted-foreground,#8b949e);font-size:13px;margin-bottom:12px}
+.sect-h{display:flex;align-items:center;gap:10px;margin:22px 0 8px;font-size:17px;font-weight:600}
+.sect-h .badge{background:#232a35;border-radius:10px;padding:1px 9px;font-size:12.5px;color:#9fb0c3}
+.brow.folder .go{font-size:19px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.pth{aspect-ratio:1/1;border-radius:10px;overflow:hidden;cursor:pointer;background:#10151c}
+.pth img{width:100%;height:100%;object-fit:cover;display:block}
+.pth:active{transform:scale(.97)}
+/* переглядач фото */
+.pv{position:fixed;inset:0;background:#000;z-index:60;display:flex;align-items:center;justify-content:center}
+.pv img{max-width:100vw;max-height:calc(100vh - 54px);object-fit:contain;user-select:none}
+.pv img.cover{width:100vw;height:calc(100vh - 54px);object-fit:cover}
+.pvbar{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:10px;
+  padding:8px 12px;background:linear-gradient(#000c,transparent);color:#e6edf3;z-index:2}
+.pvpos{font-size:13px;color:#9fb0c3;min-width:64px}
+.pvcap{flex:1;font-size:14px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pvbtns{display:flex;gap:8px;align-items:center}
+.pvarrow{position:absolute;top:50%;transform:translateY(-50%);z-index:2;background:#ffffff14;border:none;
+  color:#fff;font-size:38px;width:56px;height:88px;border-radius:12px;cursor:pointer}
+.pvarrow:hover{background:#ffffff26}
+.pvarrow.l{left:6px}.pvarrow.r{right:6px}
+/* аудіо-панель */
+.ab{position:fixed;left:0;right:0;bottom:0;z-index:55;display:flex;align-items:center;gap:12px;
+  padding:10px 16px;background:#10151cee;border-top:1px solid #2a3140;backdrop-filter:blur(6px)}
+.abtitle{max-width:34vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px}
+.abseek{flex:1}
+@media (max-width:700px){.abtitle{max-width:30vw}.pvarrow{width:44px;font-size:30px}}
+
+/* довідка */
+.help{position:fixed;inset:0;background:#000a;z-index:70;display:flex;align-items:center;justify-content:center;padding:16px}
+.help-card{background:var(--card,#161b22);border:1px solid var(--border,#2a3140);border-radius:16px;
+  max-width:720px;width:100%;max-height:88vh;overflow:auto;padding:26px 30px;position:relative}
+.help-card h2{margin:0 0 12px}
+.help-card h3{margin:18px 0 6px;color:var(--accent,#3b82f6);font-size:15px}
+.help-card p{margin:0;color:#c7d0da;line-height:1.55;font-size:14.5px}
+#helpclose{position:sticky;top:0;float:right;margin:-8px -6px 0 0}
