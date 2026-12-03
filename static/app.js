@@ -299,13 +299,16 @@ $("#pvclose").onclick = pvClose;
 $("#pvplay").onclick = () => pvPlay(!PV.timer);
 $("#pvint").onchange = e => { PV.ms = (+e.target.value) * 1000; if (PV.timer) pvPlay(true); };
 $("#pvfit").onclick = () => $("#pvimg").classList.toggle("cover");
-$("#pvimg").onclick = () => $("#pvimg").classList.toggle("cover");
-let pvX0 = 0, pvY0 = 0;
+$("#pvimg").onclick = () => { if (pvSwiped) return; $("#pvimg").classList.toggle("cover"); };
+let pvX0 = 0, pvY0 = 0, pvSwiped = false;
 $("#pv").addEventListener("pointerdown", e => { pvX0 = e.clientX; pvY0 = e.clientY; });
 $("#pv").addEventListener("pointerup", e => {
   if (e.target.closest(".pvbar")) return;
   const dx = e.clientX - pvX0, dy = e.clientY - pvY0;
-  if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) pvStep(dx < 0 ? 1 : -1);
+  if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
+    pvSwiped = true; setTimeout(() => pvSwiped = false, 350); // свайп не має «тапнути» зум
+    pvStep(dx < 0 ? 1 : -1);
+  }
 });
 
 /* ---------- audio bar ---------- */
