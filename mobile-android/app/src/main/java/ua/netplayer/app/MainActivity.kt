@@ -67,7 +67,7 @@ class MainActivity : ComponentActivity() {
 
         web.webViewClient = object : WebViewClient() {
             override fun onReceivedError(view: WebView?, req: WebResourceRequest?, err: WebResourceError?) {
-                if (req?.isForMainFrame == true) askServerUrl("Сервер недоступний. Перевір адресу:")
+                if (req?.isForMainFrame == true) askServerUrl(getString(R.string.server_unreachable))
             }
         }
 
@@ -128,21 +128,21 @@ class MainActivity : ComponentActivity() {
         AlertDialog.Builder(this)
             .setTitle(title)
             .setView(input)
-            .setPositiveButton("Зберегти") { _, _ ->
+            .setPositiveButton(R.string.save) { _, _ ->
                 val v = input.text.toString().trim()
                 if (v.isNotEmpty()) {
                     getPreferences(MODE_PRIVATE).edit().putString("url", v).apply()
                     load()
                 }
             }
-            .setNegativeButton("Назад") { d, _ -> d.cancel() }
+            .setNegativeButton(R.string.back) { d, _ -> d.cancel() }
             .show()
     }
 
     override fun onResume() {
         super.onResume()
         // довге натискання на порожнє місце зверху = зміна адреси сервера
-        root.setOnLongClickListener { askServerUrl("Адреса сервера у мережі:"); true }
+        root.setOnLongClickListener { askServerUrl(getString(R.string.server_address)); true }
     }
 
     override fun onDestroy() {

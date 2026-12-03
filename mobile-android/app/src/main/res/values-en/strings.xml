@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Network Player</string>
+    <string name="server_unreachable">Server unreachable. Check the address:</string>
+    <string name="server_address">Server address on the network:</string>
+    <string name="save">Save</string>
+    <string name="back">Back</string>
+</resources>

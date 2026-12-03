@@ -5,21 +5,20 @@
 
 ## Черга (затверджена User)
 
-### 1. Двомовність UK/EN  ← ПОЧАТОК ТУТ
-- `static/i18n.js`: два словники ключ→переклад; HTML-елементи з `data-i18n`;
-  у app.js текст через `t("key")`.
-- Визначення мови: 1) вибір користувача в меню (localStorage, найвищий
-  пріоритет), 2) мова браузера/системи (`navigator.language`: uk → українська,
-  інакше → англійська). Дані (назви папок/файлів) НЕ перекладаються.
-- Перемикач мови — у меню «☰» (не в топбарі — урок про переповнення 412px).
-- Довідка (ⓘ модалка) — повний переклад (найбільший шмат тексту).
-- APK: `strings.xml` (uk, за замовчуванням) + `values-en/` — Android сам
-  обирає за мовою системи.
-- README: ОДИН файл, два блоки: `## Українською` + `## English`.
-- Порядок: словник → перемикач+детект → переклад UI → довідка → APK → README.
-- Кожне оновлення статі: bump `?v=` (зараз v20) + no-store уже є.
+### 1. Двомовність UK/EN  ✅ ВИКОНАНО 2026-12-03
+- `static/i18n.js` — словники uk/en (ключ→рядок, значення з HTML), `t(key, params)`,
+  `data-i18n`/`-title`/`-placeholder`, `applyLang()`, `onLangChange()` у app.js.
+- Детект: localStorage `np_lang` > `navigator.language` (uk → uk, інакше en).
+- Перемикач «Мова:» у меню ☰ (#langrow, не в топбарі).
+- Довідка ⓘ — повністю перекладена; APK: `res/values/strings.xml` (uk) + `values-en/`,
+  маніфест і MainActivity через R.string; зібрано `netplayer-0.2-E2.2-debug.apk`
+  (versionCode 3; aapt2: label en = "Network Player").
+- README — один файл, два блоки `## Українською` + `## English`.
+- Статика: v21. Перевірено в браузері: uk за замовч., перемикання в ☰, persistence
+  після reload, папки/секції EN, 412px без переповнення.
+- Залишилось на вибір: `app_name` у settings.json — дані, не перекладається (за планом).
 
-### 2. Структура репо + README
+### 2. Структура репо + README  ← ПОЧАТОК ТУТ
 - Вирішити перед заливкою: сервер у корені чи в `server/` (рекомендація: `server/`),
   `mobile-android/` → `android/`. Назва репо (merezevyy-pleyer чи англомовна), public.
 - Усе робиться ЛОКАЛЬНО (git already at D:\GEN\MediaNetPlayer, кожен крок = коміт).
@@ -47,9 +46,9 @@
 GitHub Actions (автозбірка APK), пакет для Linux, нативна Windows-оболонка (Tauri).
 
 ## Контакти стану
-- Зараз: E2.2, статика v20, сервер :8090 (автозапуск run_hidden.vbs),
+- Зараз: E2.2, статика v21 (UK/EN i18n), сервер :8090 (автозапуск run_hidden.vbs),
   git-коміти до `6e05f03` (APK mobile-android, зібраний і перевірений в емуляторі).
-- APK: `netplayer-0.2-E2.1-debug.apk` (versionCode 2), WebView ?embedded=1.
+- APK: `netplayer-0.2-E2.2-debug.apk` (versionCode 3, UK/EN рядки), WebView ?embedded=1.
 - Інструменти Android на цьому ПК: D:\Android (jdk-17.0.21.1+2, sdk, gradle-8.7,
   AVD npg_api34), GRADLE_USER_HOME=D:\gradle-home.
 - Скил: media-net-player (всі PITFALL-и, мобільний QA-рецепт, CDP-тести WebView).

@@ -48,3 +48,7 @@
 .help-card h3{margin:18px 0 6px;color:var(--accent,#3b82f6);font-size:15px}
 .help-card p{margin:0;color:#c7d0da;line-height:1.55;font-size:14.5px}
 #helpclose{position:sticky;top:0;float:right;margin:-8px -6px 0 0}
+
+/* перемикач мови в меню */
+#langrow .lang{padding:3px 10px;font-size:12px;margin-left:6px}
+

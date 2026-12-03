@@ -1,4 +1,5 @@
-/* Мережевий плеєр — UI (E2: папки як на диску + три категорії за типом файлу: відео / зображення / аудіо). */
+/* Мережевий плеєр — UI (E2: папки як на диску + три категорії за типом файлу: відео / зображення / аудіо).
+   Усі рядки інтерфейсу — через t() з i18n.js (uk/en). Назви папок/файлів НЕ перекладаються. */
 "use strict";
 const $ = s => document.querySelector(s);
 const el = (t, cls, html) => { const e = document.createElement(t); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -12,26 +13,26 @@ const isAndroid = /android/i.test(navigator.userAgent);
 const fmtDur = s => { if (!s && s !== 0) return ""; s = Math.round(s);
   const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
   return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
-const fmtSize = b => b > 1e9 ? (b / 1e9).toFixed(1).replace(".", ",") + " ГБ"
-  : b > 1e6 ? Math.round(b / 1e6) + " МБ" : Math.round(b / 1e3) + " КБ";
-const fmtDate = t => t ? new Date(t * 1000).toLocaleDateString("uk-UA") : "";
+const fmtSize = b => b > 1e9 ? (b / 1e9).toFixed(1).replace(".", ",") + " " + t("unit.gb")
+  : b > 1e6 ? Math.round(b / 1e6) + " " + t("unit.mb") : Math.round(b / 1e3) + " " + t("unit.kb");
+const fmtDate = ts => ts ? new Date(ts * 1000).toLocaleDateString(dateLocale()) : "";
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const baseName = p => p.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || p;
 const hostOf = p => { const m = p.match(/^\\\\([^\\]+)/);
-  if (!m) return STATE.machine || "сервер";
+  if (!m) return STATE.machine || t("host.server");
   return (STATE.hostnames || {})[m[1]] || m[1]; };
-function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.remove("hidden");
-  clearTimeout(toast._h); toast._h = setTimeout(() => t.classList.add("hidden"), 2500); }
+function toast(msg) { const tEl = $("#toast"); tEl.textContent = msg; tEl.classList.remove("hidden");
+  clearTimeout(toast._h); toast._h = setTimeout(() => tEl.classList.add("hidden"), 2500); }
 function metaVideo(e) {
   const wo = e.web_ok || {};
   return `<span class="fmt">${esc(e.container || "")}</span>` + (e.vcodec ? `<span class="fmt">${esc(e.vcodec)}</span>` : "") +
     (e.duration ? `<span class="fmt">${fmtDur(e.duration)}</span>` : "") + fmtSize(e.size) +
     (POS[e.id] > 30 && e.duration ? ` <span class="fmt">▶ ${fmtDur(POS[e.id])}</span>` : "") +
-    (wo.direct === false && isAndroid ? ` <span class="fmt fix">🔊 живий потік</span>` : "");
+    (wo.direct === false && isAndroid ? ` <span class="fmt fix">${t("meta.live")}</span>` : "");
 }
 const countsBadge = n => { const p = [];
   if (n.v) p.push("🎬 " + n.v); if (n.i) p.push("🖼 " + n.i); if (n.a) p.push("♪ " + n.a);
-  return (p.join(" · ") || "порожня") + (n.size ? " · " + fmtSize(n.size) : ""); };
+  return (p.join(" · ") || t("badge.empty")) + (n.size ? " · " + fmtSize(n.size) : ""); };
 function sortArr(a) {
   const k = S.sort, d = S.dir;
   return a.sort((x, y) => {
@@ -59,21 +60,21 @@ async function getFolders() {
 function renderStatus() {
   const c = STATE.counts || {};
   const age = STATE.last_scan ? Math.round((Date.now() / 1000 - STATE.last_scan) / 60) : null;
-  const scan = STATE.scan_status === "running" ? " · сканування…" :
+  const scan = STATE.scan_status === "running" ? t("status.scanning") :
     (String(STATE.scan_status).startsWith("error") ? " · " + STATE.scan_status : "");
   const on = (STATE.roots || []).filter(r => r.online).length;
   $("#statusline").textContent =
-    `джерел ${on} · 🎬 ${c.video ?? "—"} · 🖼 ${c.image ?? "—"} · ♪ ${c.audio ?? "—"}` +
-    (age != null ? ` · оновлено ${age < 1 ? "щойно" : age + " хв тому"}` : "") + scan;
+    `${t("status.roots")} ${on} · 🎬 ${c.video ?? "—"} · 🖼 ${c.image ?? "—"} · ♪ ${c.audio ?? "—"}` +
+    (age != null ? ` · ${t("status.updated")} ${age < 1 ? t("status.now") : t("status.minago", { n: age })}` : "") + scan;
   $("#refresh").classList.toggle("active", STATE.scan_status === "running");
-  $("#apptitle").textContent = STATE.app_name || "Мережевий плеєр";
-  $("#about").innerHTML = `Сервер: <b>${esc(location.host)}</b> · версія ${esc(STATE.version || "")}`;
+  $("#apptitle").textContent = STATE.app_name || t("app.title");
+  $("#about").innerHTML = t("menu.about", { host: esc(location.host), ver: esc(STATE.version || "") });
 }
 function renderMenu() {
   const sug = $("#suggested"); sug.innerHTML = "";
   (STATE.suggested || []).forEach(p => {
     const row = el("div", "r"); row.append(el("span", null, esc(p)));
-    const b = el("button", "btn", "+ Додати");
+    const b = el("button", "btn", t("menu.add"));
     b.onclick = async () => { await fetch("/api/sources", { method: "POST", body: JSON.stringify({ add: p }) }); pollScan(); };
     const x = el("button", "btn", "×");
     x.onclick = async () => { await fetch("/api/sources", { method: "POST", body: JSON.stringify({ remove: p }) }); pollScan(); };
@@ -82,7 +83,7 @@ function renderMenu() {
   const rl = $("#rootslist"); rl.innerHTML = "";
   (STATE.roots || []).forEach(r => {
     const row = el("div", "r" + (r.online ? "" : " off"));
-    row.append(el("span", null, (r.online ? "🟢 " : "⚠ офлайн: ") + esc(r.path)));
+    row.append(el("span", null, (r.online ? "🟢 " : t("menu.offline")) + esc(r.path)));
     if (!r.manual) { const x = el("button", "btn", "×");
       x.onclick = async () => { await fetch("/api/sources", { method: "POST", body: JSON.stringify({ remove: r.path }) }); pollScan(); };
       row.append(x); }
@@ -103,7 +104,7 @@ function go(path) {
 async function renderHome(main) {
   const roots = STATE.roots || [];
   if (!roots.filter(r => r.online).length) {
-    main.append(el("div", "empty", "Немає доступних джерел. Перевір шари в мережі та натисни ⟳."));
+    main.append(el("div", "empty", esc(t("home.noroots"))));
     return;
   }
   const grid = el("div", "fgrid");
@@ -124,7 +125,7 @@ async function renderHome(main) {
     const meta = el("div", "fmeta");
     meta.append(el("div", "fname", esc(nd ? nd.name : baseName(r.path))));
     const sub = el("div", "fsub");
-    sub.textContent = hostOf(r.path) + " · " + (r.online ? countsBadge(nd || { v: 0, i: 0, a: 0, size: 0 }) : "офлайн");
+    sub.textContent = hostOf(r.path) + " · " + (r.online ? countsBadge(nd || { v: 0, i: 0, a: 0, size: 0 }) : t("badge.offline"));
     meta.append(sub);
     card.append(meta);
     if (r.online) card.onclick = () => go(r.path);
@@ -136,7 +137,7 @@ async function renderHome(main) {
 /* ---------- folder view ---------- */
 async function renderFolder(main, path) {
   const data = await getFolder(path);
-  if (!data || data.error || !data.node) { main.append(el("div", "empty", "Папку не знайдено — натисни ⟳.")); return; }
+  if (!data || data.error || !data.node) { main.append(el("div", "empty", esc(t("folder.notfound")))); return; }
   const { node, sub, files } = data;
   const crumb = el("div", "crumb");
   const chain = []; let cur = node;
@@ -150,7 +151,7 @@ async function renderFolder(main, path) {
   main.append(hsub);
   if (sub.length) {
     const subf = sub.filter(n => (n.v + n.i + n.a) > 0);
-    main.append(el("div", "sect-h", `📁 Папки <span class="badge">${subf.length}</span>`));
+    main.append(el("div", "sect-h", `${t("sect.folders")}<span class="badge">${subf.length}</span>`));
     sortArr(subf.map(n => ({ title: n.name, mtime: n.mtime, size: n.size, _n: n }))).forEach(r => {
       const row = el("div", "brow folder");
       row.append(el("span", "go", "📁"));
@@ -164,16 +165,16 @@ async function renderFolder(main, path) {
   const imgs = files.filter(f => f.kind === "i");
   const auds = files.filter(f => f.kind === "a");
   if (vids.length) {
-    main.append(el("div", "sect-h", `🎬 Відео <span class="badge">${vids.length}</span>`));
+    main.append(el("div", "sect-h", `${t("sect.video")}<span class="badge">${vids.length}</span>`));
     sortArr([...vids]).forEach(e => main.append(videoRow(e)));
   }
   if (imgs.length) {
     const sorted = sortArr([...imgs]);
-    const h = el("div", "sect-h", `🖼 Зображення <span class="badge">${imgs.length}</span>`);
-    const play = el("button", "btn", "▶ Слайд-шоу");
+    const h = el("div", "sect-h", `${t("sect.images")}<span class="badge">${imgs.length}</span>`);
+    const play = el("button", "btn", t("pv.slideshow"));
     play.onclick = () => pvOpen(sorted, 0, true);
     const sel = el("select", "btn");
-    [["3", "3 с"], ["5", "5 с"], ["10", "10 с"]].forEach(([v, l]) => { const o = el("option", null, l); o.value = v; sel.append(o); });
+    ["3", "5", "10"].forEach(v => { const o = el("option", null, esc(t("pv.s" + v))); o.value = v; sel.append(o); });
     sel.value = String(PV.ms / 1000);
     sel.onchange = e => { PV.ms = (+e.target.value) * 1000; };
     h.append(play, sel);
@@ -189,10 +190,10 @@ async function renderFolder(main, path) {
     main.append(grid);
   }
   if (auds.length) {
-    main.append(el("div", "sect-h", `♪ Аудіо <span class="badge">${auds.length}</span>`));
+    main.append(el("div", "sect-h", `${t("sect.audio")}<span class="badge">${auds.length}</span>`));
     sortArr([...auds]).forEach(e => main.append(audioRow(e)));
   }
-  if (!sub.length && !files.length) main.append(el("div", "empty", "Порожня папка."));
+  if (!sub.length && !files.length) main.append(el("div", "empty", esc(t("folder.empty"))));
 }
 function videoRow(e) {
   const row = el("div", "brow");
@@ -203,7 +204,7 @@ function videoRow(e) {
   row.append(nm);
   row.onclick = () => openPlayer(e.id, e);
   row.oncontextmenu = ev => { ev.preventDefault();
-    navigator.clipboard?.writeText(location.origin + "/p/" + e.id).then(() => toast("Посилання скопійовано")); };
+    navigator.clipboard?.writeText(location.origin + "/p/" + e.id).then(() => toast(t("toast.copied"))); };
   return row;
 }
 function audioRow(e) {
@@ -222,7 +223,7 @@ async function renderSearch(main, q) {
   const d = await (await fetch("/api/search?q=" + encodeURIComponent(q))).json();
   if (d.folders && d.folders.length) {
     const dfs = d.folders.filter(n => (n.v + n.i + n.a) > 0);
-    main.append(el("div", "sect-h", `📁 Папки <span class="badge">${dfs.length}</span>`));
+    main.append(el("div", "sect-h", `${t("sect.folders")}<span class="badge">${dfs.length}</span>`));
     dfs.forEach(n => { const row = el("div", "brow folder");
       row.append(el("span", "go", "📁"));
       const nm = el("span", "nm");
@@ -230,10 +231,10 @@ async function renderSearch(main, q) {
       row.append(nm);
       row.onclick = () => go(n.path); main.append(row); });
   }
-  for (const [k, label] of [["v", "🎬 Відео"], ["i", "🖼 Зображення"], ["a", "♪ Аудіо"]]) {
+  for (const [k, label] of [["v", "sect.video"], ["i", "sect.images"], ["a", "sect.audio"]]) {
     const fs = d.files.filter(f => f.kind === k);
     if (!fs.length) continue;
-    main.append(el("div", "sect-h", `${label} <span class="badge">${fs.length}</span>`));
+    main.append(el("div", "sect-h", `${t(label)}<span class="badge">${fs.length}</span>`));
     fs.forEach(e => {
       if (k === "v") main.append(videoRow(e));
       else if (k === "a") main.append(audioRow(e));
@@ -243,7 +244,7 @@ async function renderSearch(main, q) {
         main.append(row); }
     });
   }
-  if (!d.files.length && !(d.folders || []).length) main.append(el("div", "empty", "Нічого не знайдено."));
+  if (!d.files.length && !(d.folders || []).length) main.append(el("div", "empty", esc(t("search.noresults"))));
 }
 
 async function renderContent() {
@@ -273,7 +274,7 @@ function pvShow() {
 function pvStep(d) { PV.i = (PV.i + d + PV.list.length) % PV.list.length; pvShow(); }
 function pvPlay(on) {
   clearInterval(PV.timer); PV.timer = null;
-  $("#pvplay").textContent = on ? "⏸ Пауза" : "▶ Слайд-шоу";
+  $("#pvplay").textContent = on ? t("pv.pause") : t("pv.slideshow");
   $("#pvplay").classList.toggle("active", on);
   if (on) PV.timer = setInterval(() => pvStep(1), PV.ms);
 }
@@ -371,10 +372,10 @@ function closePlayer() {
 }
 function savePos() { if (curId && V.currentTime > 5 && !V.ended)
   fetch("/api/positions", { method: "POST", body: JSON.stringify({ id: curId, pos: V.currentTime }) }); }
-function clearTracks() { V.querySelectorAll("track").forEach(t => t.remove()); }
+function clearTracks() { V.querySelectorAll("track").forEach(tr => tr.remove()); }
 function buildCC(e) {
   const menu = $("#ccmenu"); menu.innerHTML = "";
-  const off = el("button", "on", "Вимк"); off.onclick = () => { clearTracks(); setCC("off"); };
+  const off = el("button", "on", esc(t("cc.off"))); off.onclick = () => { clearTracks(); setCC("off"); };
   menu.append(off);
   (e.subs || []).forEach((f, k) => {
     const b = el("button", null, esc(f.split("\\").pop().split(".").slice(0, -1).join(".")));
@@ -474,8 +475,8 @@ $("#stage").addEventListener("click", e => {
 $("#playpause").onclick = () => V.paused ? V.play() : V.pause();
 document.querySelectorAll("[data-a]").forEach(b => b.onclick = () => {
   const a = b.dataset.a;
-  if (a === "back10") { const t = globalT() - 10; liveMode ? liveSeek(t) : V.currentTime = Math.max(0, t); }
-  if (a === "fwd10") { const t = globalT() + 10; liveMode ? liveSeek(t) : V.currentTime = Math.min(totalDur() || 1e9, t); }
+  if (a === "back10") { const t2 = globalT() - 10; liveMode ? liveSeek(t2) : V.currentTime = Math.max(0, t2); }
+  if (a === "fwd10") { const t2 = globalT() + 10; liveMode ? liveSeek(t2) : V.currentTime = Math.min(totalDur() || 1e9, t2); }
   if (a === "play") { V.paused ? V.play() : V.pause(); }
   wake();
 });
@@ -485,8 +486,8 @@ $("#bigplay").onclick = () => V.play();
 
 let lastSave = 0;
 V.addEventListener("timeupdate", () => {
-  const d = totalDur(), t = dragF != null ? dragF * d : globalT();
-  $("#tcur").textContent = fmtDur(t);
+  const d = totalDur(), ts = dragF != null ? dragF * d : globalT();
+  $("#tcur").textContent = fmtDur(ts);
   $("#tdur").textContent = fmtDur(d);
   if (d && dragF == null) $("#fill").style.width = (globalT() / d * 100) + "%",
     $("#knob").style.left = (globalT() / d * 100) + "%";
@@ -617,8 +618,8 @@ document.addEventListener("keydown", e => {
     if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
     const k = e.key;
     if (k === " ") { e.preventDefault(); V.paused ? V.play() : V.pause(); }
-    else if (k === "ArrowLeft") { const t = globalT() - (e.shiftKey ? 60 : 10); liveMode ? liveSeek(t) : V.currentTime = Math.max(0, t); }
-    else if (k === "ArrowRight") { const t = globalT() + (e.shiftKey ? 60 : 10); liveMode ? liveSeek(t) : V.currentTime = Math.min(totalDur() || 1e9, t); }
+    else if (k === "ArrowLeft") { const t2 = globalT() - (e.shiftKey ? 60 : 10); liveMode ? liveSeek(t2) : V.currentTime = Math.max(0, t2); }
+    else if (k === "ArrowRight") { const t2 = globalT() + (e.shiftKey ? 60 : 10); liveMode ? liveSeek(t2) : V.currentTime = Math.min(totalDur() || 1e9, t2); }
     else if (k === "ArrowUp") { V.volume = Math.min(1, V.volume + .1); $("#vol").value = V.volume; }
     else if (k === "ArrowDown") { V.volume = Math.max(0, V.volume - .1); $("#vol").value = V.volume; }
     else if (k === "f" || k === "F" || k === "ф") $("#fsbtn").click();
@@ -650,6 +651,13 @@ $("#helpbtn").onclick = () => $("#help").classList.remove("hidden");
 $("#helpclose").onclick = () => $("#help").classList.add("hidden");
 $("#help").addEventListener("click", e => { if (e.target.id === "help") $("#help").classList.add("hidden"); });
 $("#refresh").onclick = async () => { await fetch("/api/refresh", { method: "POST" }); renderStatus(); pollScan(); };
+
+/* зміна мови: статичні рядки оновлює applyLang(), тут — динамічні блоки */
+function onLangChange() {
+  renderStatus(); renderMenu(); renderContent();
+  if (curId) buildCC(curEntry);
+  if (PV.list.length) { $("#pvplay").textContent = PV.timer ? t("pv.pause") : t("pv.slideshow"); pvShow(); }
+}
 async function pollScan() {
   const t0 = Date.now();
   while (Date.now() - t0 < 300000) {

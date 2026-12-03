@@ -6,8 +6,8 @@
 <title>Мережевий плеєр</title>
 <link rel="manifest" href="/static/manifest.json">
 <meta name="theme-color" content="#0d1117">
-<link rel="stylesheet" href="/static/style.css?v=20">
-<link rel="stylesheet" href="/static/style_e2.css?v=20">
+<link rel="stylesheet" href="/static/style.css?v=21">
+<link rel="stylesheet" href="/static/style_e2.css?v=21">
 </head>
 <body>
 <header class="topbar">
@@ -15,19 +15,22 @@
     <span class="logo">&#9654;</span>
     <div>
       <div class="title" id="apptitle">Мережевий плеєр</div>
-      <div class="sub" id="statusline">завантаження&hellip;</div>
+      <div class="sub" id="statusline" data-i18n="status.loading">завантаження&hellip;</div>
     </div>
   </div>
-  <input id="search" class="search" placeholder="Пошук по назві&hellip;" autocomplete="off">
-  <button id="helpbtn" class="btn icon" title="Як користуватися">&#9432;</button>
-  <button id="refresh" class="btn icon" title="Оновити скан">&#10227;</button>
+  <input id="search" class="search" data-i18n-placeholder="search.ph" placeholder="Пошук по назві&hellip;" autocomplete="off">
+  <button id="helpbtn" class="btn icon" data-i18n-title="btn.help" title="Як користуватися">&#9432;</button>
+  <button id="refresh" class="btn icon" data-i18n-title="btn.refresh" title="Оновити скан">&#10227;</button>
   <div class="menuwrap">
-    <button id="menubtn" class="btn icon" title="Меню">&#9776;</button>
+    <button id="menubtn" class="btn icon" data-i18n-title="btn.menu" title="Меню">&#9776;</button>
     <div id="menu" class="menu hidden">
-      <div class="menu-sec"><b>Налаштування</b></div>
-      <div class="menu-sec">Тема: <label class="switch"><input type="checkbox" id="themechk"> світла</label></div>
-      <div class="menu-sec"><b>Джерела (медіапапки)</b><div id="rootslist" class="roots"></div></div>
-      <div class="menu-sec"><b>Знайдено, але не додано</b><div id="suggested" class="roots"></div></div>
+      <div class="menu-sec"><b data-i18n="menu.settings">Налаштування</b></div>
+      <div class="menu-sec" id="langrow"><b data-i18n="lang.label">Мова:</b>
+        <button class="btn lang" data-lang="uk">Українська</button>
+        <button class="btn lang" data-lang="en">English</button></div>
+      <div class="menu-sec"><span data-i18n="menu.theme">Тема:</span> <label class="switch"><input type="checkbox" id="themechk"> <span data-i18n="menu.light">світла</span></label></div>
+      <div class="menu-sec"><b data-i18n="menu.roots">Джерела (медіапапки)</b><div id="rootslist" class="roots"></div></div>
+      <div class="menu-sec"><b data-i18n="menu.suggested">Знайдено, але не додано</b><div id="suggested" class="roots"></div></div>
       <div class="menu-sec" id="about"></div>
     </div>
   </div>
@@ -35,12 +38,12 @@
 
 <div class="toolbar">
   <span class="spacer"></span>
-  <select id="sort" title="Сортування">
-    <option value="name">За назвою</option>
-    <option value="date">За датою</option>
-    <option value="size" selected>За розміром</option>
+  <select id="sort" data-i18n-title="btn.sort" title="Сортування">
+    <option value="name" data-i18n="sort.name">За назвою</option>
+    <option value="date" data-i18n="sort.date">За датою</option>
+    <option value="size" selected data-i18n="sort.size">За розміром</option>
   </select>
-  <button id="dir" class="btn icon" title="Напрямок сортування">&#9660;</button>
+  <button id="dir" class="btn icon" data-i18n-title="btn.dir" title="Напрямок сортування">&#9660;</button>
 </div>
 
 <main id="content" class="grid"></main>
@@ -48,16 +51,16 @@
 <div id="player" class="player hidden">
   <div class="phead">
     <span id="ptitle"></span>
-    <button id="pclose" class="btn icon" title="Закрити (Esc)">&times;</button>
+    <button id="pclose" class="btn icon" data-i18n-title="pl.close" title="Закрити (Esc)">&times;</button>
   </div>
   <div class="stage" id="stage">
     <video id="video" playsinline></video>
     <button id="bigplay" class="bigplay">&#9654;</button>
   </div>
   <div class="ctrls" id="ctrls">
-    <button class="btn ico" data-a="back10" title="Назад 10с (&#8592;)">&#9198;</button>
-    <button class="btn ico" id="playpause" data-a="play" title="Плей/Пауза (Space)">&#9654;</button>
-    <button class="btn ico" data-a="fwd10" title="Вперед 10с (&#8594;)">&#9197;</button>
+    <button class="btn ico" data-a="back10" data-i18n-title="pl.back10" title="Назад 10с (&#8592;)">&#9198;</button>
+    <button class="btn ico" id="playpause" data-a="play" data-i18n-title="pl.play" title="Плей/Пауза (Space)">&#9654;</button>
+    <button class="btn ico" data-a="fwd10" data-i18n-title="pl.fwd10" title="Вперед 10с (&#8594;)">&#9197;</button>
     <span id="tcur" class="time">0:00</span>
     <div id="tl" class="tl">
       <div class="bufs" id="bufs"></div>
@@ -66,19 +69,19 @@
       <div id="tip" class="tip hidden"></div>
     </div>
     <span id="tdur" class="time">0:00</span>
-    <button class="btn ico" id="mute" title="Вимкнути звук (M)">&#128266;</button>
+    <button class="btn ico" id="mute" data-i18n-title="pl.mute" title="Вимкнути звук (M)">&#128266;</button>
     <input id="vol" class="vol" type="range" min="0" max="1" step="0.02" value="1">
     <div class="popwrap">
-      <button class="btn ico" id="speedbtn" title="Швидкість">&#8801;&nbsp;<span id="speedlbl">1x</span></button>
+      <button class="btn ico" id="speedbtn" data-i18n-title="pl.speed" title="Швидкість">&#8801;&nbsp;<span id="speedlbl">1x</span></button>
       <div id="speedmenu" class="pop hidden"></div>
     </div>
     <div class="popwrap">
-      <button class="btn ico" id="ccbtn" title="Субтитри (CC)">CC</button>
+      <button class="btn ico" id="ccbtn" data-i18n-title="pl.cc" title="Субтитри (CC)">CC</button>
       <div id="ccmenu" class="pop hidden"></div>
     </div>
-    <button class="btn ico" id="pipbtn" title="Picture-in-Picture">&#10687;</button>
-    <button class="btn ico" id="fitbtn" title="Заповнити екран (обрізаючи краї)">&#x2922;</button>
-    <button class="btn ico" id="fsbtn" title="На весь екран (F)">&#x26F6;</button>
+    <button class="btn ico" id="pipbtn" data-i18n-title="pl.pip" title="Picture-in-Picture">&#10687;</button>
+    <button class="btn ico" id="fitbtn" data-i18n-title="pl.fit" title="Заповнити екран (обрізаючи краї)">&#x2922;</button>
+    <button class="btn ico" id="fsbtn" data-i18n-title="pl.fs" title="На весь екран (F)">&#x26F6;</button>
   </div>
 </div>
 
@@ -88,12 +91,12 @@
     <span id="pvpos" class="pvpos"></span>
     <span class="pvcap" id="pvcap"></span>
     <span class="pvbtns">
-      <select id="pvint" class="btn" title="Інтервал слайд-шоу">
-        <option value="3">3 с</option><option value="5" selected>5 с</option><option value="10">10 с</option>
+      <select id="pvint" class="btn" data-i18n-title="pv.int" title="Інтервал слайд-шоу">
+        <option value="3" data-i18n="pv.s3">3 с</option><option value="5" selected data-i18n="pv.s5">5 с</option><option value="10" data-i18n="pv.s10">10 с</option>
       </select>
-      <button id="pvplay" class="btn" title="Пробіл">&#9654; Слайд-шоу</button>
-      <button id="pvfit" class="btn ico" title="На весь екран">&#x2922;</button>
-      <button id="pvclose" class="btn icon" title="Закрити (Esc)">&times;</button>
+      <button id="pvplay" class="btn" data-i18n="pv.slideshow" title="Пробіл">&#9654; Слайд-шоу</button>
+      <button id="pvfit" class="btn ico" data-i18n-title="pv.fit" title="На весь екран">&#x2922;</button>
+      <button id="pvclose" class="btn icon" data-i18n-title="pv.close" title="Закрити (Esc)">&times;</button>
     </span>
   </div>
   <button id="pvprev" class="pvarrow l" title="&larr;">&#8249;</button>
@@ -107,49 +110,35 @@
   <span id="abtitle" class="abtitle"></span>
   <input id="abseek" class="abseek" type="range" min="0" max="1000" value="0">
   <span id="abtime" class="time">0:00</span>
-  <button id="abclose" class="btn icon" title="Закрити">&times;</button>
+  <button id="abclose" class="btn icon" data-i18n-title="ab.close" title="Закрити">&times;</button>
 </div>
 <audio id="abaudio"></audio>
 
 <div id="help" class="help hidden">
   <div class="help-card">
-    <button id="helpclose" class="btn icon" title="Закрити (Esc)">&times;</button>
-    <h2>Як працює «Мережевий плеєр»</h2>
-    <h3>Що це</h3>
-    <p>Домашній медіасервер для вашої локальної мережі: читає фільми, фото й музику
-    <b>просто з папок і мережевих дисків</b> — нічого не копіює, нікуди не завантажує,
-    не потребує акаунтів чи інтернету. Додаток з відкритим кодом (ліцензія MIT),
-    працює на будь-якому ПК з Python 3 (Windows / Linux / macOS). Дивіться з телефону,
-    планшета чи комп'ютера через браузер у тій самій мережі.</p>
-    <h3>Головна сторінка — це папки</h3>
-    <p>Першою — найбільша папка. Відкрийте папку — всередині все розкладено за <b>типом файлу</b>:
-    📁 підпапки, 🎬 відео, 🖼 зображення, ♪ аудіо. Позначки «фільм/серіал» не ставляться —
-    що є в папці, те й видно, як на диску.</p>
-    <h3>Відео</h3>
-    <p>Натисніть на рядок — почнеться з того місця, де зупинились. Перемотка — тягніть кульку
-    (відпускаєте — стрибок). Панелі: ⏯ плей, ↺↻ ±10 с, CC субтитри, ≡ швидкість,
-    ⤢ заповнити екран, ⛛ на весь екран (на телефоні ще й довертає горизонтально).
-    Щипок двома пальцями — зум із «магнітами»: спершу прилипання по висоті, далі по боках.
-    З клавіатури: Space, ← → (з Shift — хвилина), ↑ ↓ гучність, M — тихий режим, F — фулскрін, Esc — назад.</p>
-    <h3>Фото та слайд-шоу</h3>
-    <p>Тап по фото — на весь екран; свайп або ‹ › — гортати; «▶ Слайд-шоу» — автоматичний
-    показ кожні 3 / 5 / 10 секунд; ⤢ — заповнити екран обрізанням.</p>
-    <h3>Аудіо</h3>
-    <p>Натиск на ♪ відкриває панель знизу: грати/пауза і перемотка.</p>
-    <h3>Джерела та авто-скан</h3>
-    <p>Сервер сам шукає папки з словом <i>відео / video / кіно</i> на всіх комп'ютерах мережі.
-    Пересканування — автоматичне кожні 30 хвилин і миттєве кнопкою ⟳. Перенесли диск на інший
-    ПК — він підхопиться сам. У меню (☰) видно всі джерела і додані вручну.</p>
-    <h3>Телефон / планшет</h3>
-    <p>Відкрийте адресу сервера в Chrome і «Додати на головний екран» — буде окрема програма
-    без адресного рядка.</p>
-    <h3>Приватність</h3>
-    <p>Каталог і відеопотік залишаються у вашій мережі. Жодних зовнішніх серверів, акаунтів
-    чи стеження. Файли ніколи не копіюються і не змінюються.</p>
+    <button id="helpclose" class="btn icon" data-i18n-title="pv.close" title="Закрити (Esc)">&times;</button>
+    <h2 data-i18n="help.title">Як працює «Мережевий плеєр»</h2>
+    <h3 data-i18n="help.what_h">Що це</h3>
+    <p data-i18n="help.what"></p>
+    <h3 data-i18n="help.folders_h">Головна сторінка — це папки</h3>
+    <p data-i18n="help.folders"></p>
+    <h3 data-i18n="help.video_h">Відео</h3>
+    <p data-i18n="help.video"></p>
+    <h3 data-i18n="help.photos_h">Фото та слайд-шоу</h3>
+    <p data-i18n="help.photos"></p>
+    <h3 data-i18n="help.audio_h">Аудіо</h3>
+    <p data-i18n="help.audio"></p>
+    <h3 data-i18n="help.sources_h">Джерела та авто-скан</h3>
+    <p data-i18n="help.sources"></p>
+    <h3 data-i18n="help.mobile_h">Телефон / планшет</h3>
+    <p data-i18n="help.mobile"></p>
+    <h3 data-i18n="help.privacy_h">Приватність</h3>
+    <p data-i18n="help.privacy"></p>
   </div>
 </div>
 
 <div id="toast" class="toast hidden"></div>
-<script src="/static/app.js?v=20"></script>
+<script src="/static/i18n.js?v=21"></script>
+<script src="/static/app.js?v=21"></script>
 </body>
 </html>
