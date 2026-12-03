@@ -13,7 +13,7 @@ TYPES = {
     ".aac": "audio/aac", ".ogg": "audio/ogg", ".opus": "audio/ogg", ".wma": "audio/x-ms-wma",
 }
 
-def serve_file(h, path, ctype=None, download=False):
+def serve_file(h, path, ctype=None, download=False, cache=None):
     try:
         size = os.path.getsize(path)
     except OSError:
@@ -44,6 +44,8 @@ def serve_file(h, path, ctype=None, download=False):
     h.send_header("Content-Type", ctype)
     h.send_header("Content-Length", str(end - start + 1))
     h.send_header("Accept-Ranges", "bytes")
+    if cache:
+        h.send_header("Cache-Control", cache)
     h.send_header("Last-Modified", h.date_time_string(int(os.path.getmtime(path))))
     if status == 206:
         h.send_header("Content-Range", f"bytes {start}-{end}/{size}")

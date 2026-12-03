@@ -155,9 +155,15 @@ main.detail { max-width:860px; }
 @media (max-width:700px) {
   .cards { grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:8px; }
   .name { font-size:12px; }
-  .search { width:36vw; }
+  .topbar { gap:8px; padding:8px 10px; flex-wrap:wrap; }
+  .brand { flex:1 1 100%; min-width:0; }
+  .brand > div { min-width:0; }
+  .title { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sub { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .search { width:auto; margin-left:0; flex:1 1 auto; min-width:0; }
   .ctrls { gap:5px; padding:6px; }
   .vol { width:56px; }
-  .player { width:100vw; height:100vh; border-radius:0; }
+  .player { width:100vw; height:100vh; height:100dvh; border-radius:0; }
   .brow { min-height:58px; }
 }
+html, body { overflow-x:hidden; }

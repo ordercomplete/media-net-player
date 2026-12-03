@@ -195,7 +195,8 @@ class H(BaseHTTPRequestHandler):
                  ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml",
                  ".json": "application/manifest+json", ".png": "image/png"}.get(
             os.path.splitext(p)[1], "application/octet-stream")
-        streamer.serve_file(self, p, ctype)
+        # HTML/JS/CSS — без кешу: інакше пристрої тримають стару сторінку зі старими ?v=
+        return streamer.serve_file(self, p, ctype, cache="no-store")
 
     def do_GET(self):
         u = urlparse(self.path)
