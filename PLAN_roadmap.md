@@ -46,7 +46,7 @@
 GitHub Actions (автозбірка APK), пакет для Linux, нативна Windows-оболонка (Tauri).
 
 ## Контакти стану
-- Зараз: E2.2, статика v21 (UK/EN i18n), сервер :8090 (автозапуск run_hidden.vbs),
+- Зараз: E2.2, статика v22 (UK/EN i18n + фікс назви за мовою UI), сервер :8090 (автозапуск run_hidden.vbs),
   git-коміти до `6e05f03` (APK mobile-android, зібраний і перевірений в емуляторі).
 - APK: `netplayer-0.2-E2.2-debug.apk` (versionCode 3, UK/EN рядки), WebView ?embedded=1.
 - Інструменти Android на цьому ПК: D:\Android (jdk-17.0.21.1+2, sdk, gradle-8.7,
