@@ -304,7 +304,7 @@ function pvShow() {
   const e = PV.list[PV.i]; if (!e) return pvClose();
   $("#pvimg").src = "/file/" + e.id;
   // інше фото — без старого зуму
-  pvZoom = 1; pvPanX = 0; pvPts.clear(); pvPinching = false; pvDrag = false;
+  pvZoom = 1; pvPanX = 0; pvPanY = 0; pvPts.clear(); pvPinching = false; pvDrag = false;
   $("#pvimg").style.transition = "none"; $("#pvimg").style.transform = "";
   $("#pvpos").textContent = (PV.i + 1) + " / " + PV.list.length;
   $("#pvcap").textContent = e.title;
@@ -331,14 +331,24 @@ $("#pvplay").onclick = () => pvPlay(!PV.timer);
 $("#pvint").onchange = e => { PV.ms = (+e.target.value) * 1000; if (PV.timer) pvPlay(true); };
 $("#pvfit").onclick = () => $("#pvimg").classList.toggle("cover");
 $("#pvimg").onclick = () => { if (pvSwiped) return; $("#pvimg").classList.toggle("cover"); };
-/* жести: 1 палець — гортання (або панорама, якщо вже зумлено), 2 пальці — pinch-зум 1–4× */
+/* жести: 1 палець — гортання (або 2D-панорама, якщо вже зумлено), 2 пальці — pinch-зум 1–4× */
 const pvPts = new Map();
 let pvX0 = 0, pvY0 = 0, pvSwiped = false, pvDx = 0, pvDrag = false;
-let pvZoom = 1, pvPanX = 0, pvPanBase = 0, pvPinching = false, pvPinchD0 = 0, pvZoom0 = 1;
+let pvZoom = 1, pvPanX = 0, pvPanY = 0, pvPanXb = 0, pvPanYb = 0, pvPinching = false, pvPinchD0 = 0, pvZoom0 = 1, pvPinchCx = 0, pvPinchCy = 0;
 const PVI = () => $("#pvimg");
-function pvClampPan() { const mx = (pvZoom - 1) * innerWidth / 2;
-  pvPanX = Math.max(-mx, Math.min(mx, pvPanX)); if (pvZoom <= 1.02) pvPanX = 0; }
-function pvSetXf() { PVI().style.transform = "translateX(" + pvPanX + "px) scale(" + pvZoom + ")"; }
+/* межі панорами: край картини не можна тягнути далі половини переповнення кадру */
+function pvLimits() {
+  const img = PVI(), box = $("#pv");
+  return { x: Math.max(0, img.offsetWidth * pvZoom - box.clientWidth) / 2,
+           y: Math.max(0, img.offsetHeight * pvZoom - box.clientHeight) / 2 };
+}
+function pvClampPan() {
+  if (pvZoom <= 1.02) { pvPanX = pvPanY = 0; return; }
+  const L = pvLimits();
+  pvPanX = Math.max(-L.x, Math.min(L.x, pvPanX));
+  pvPanY = Math.max(-L.y, Math.min(L.y, pvPanY));
+}
+function pvSetXf() { PVI().style.transform = "translate(" + pvPanX + "px," + pvPanY + "px) scale(" + pvZoom + ")"; }
 $("#pv").addEventListener("pointerdown", e => {
   if (e.target.closest(".pvbar")) return;
   pvPts.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -347,8 +357,11 @@ $("#pv").addEventListener("pointerdown", e => {
     pvPinching = true; pvDrag = false;
     const a = [...pvPts.values()];
     pvPinchD0 = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); pvZoom0 = pvZoom;
+    pvPinchCx = (a[0].x + a[1].x) / 2; pvPinchCy = (a[0].y + a[1].y) / 2;
+    pvPanXb = pvPanX; pvPanYb = pvPanY;
   } else if (!pvPinching) {
-    pvX0 = e.clientX; pvY0 = e.clientY; pvDx = 0; pvDrag = true; pvPanBase = pvPanX;
+    pvX0 = e.clientX; pvY0 = e.clientY; pvDx = 0; pvDrag = true;
+    pvPanXb = pvPanX; pvPanYb = pvPanY;
   }
 });
 $("#pv").addEventListener("pointermove", e => {
@@ -356,13 +369,18 @@ $("#pv").addEventListener("pointermove", e => {
   if (pvPinching && pvPts.size >= 2) {
     const a = [...pvPts.values()], d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
     if (pvPinchD0 > 0 && d > 0) pvZoom = Math.min(4, Math.max(1, pvZoom0 * d / pvPinchD0));
+    // центр щипка теж рухається — панорама одночасно із зумом
+    const cx = (a[0].x + a[1].x) / 2, cy = (a[0].y + a[1].y) / 2;
+    pvPanX = pvPanXb + (cx - pvPinchCx); pvPanY = pvPanYb + (cy - pvPinchCy);
     pvClampPan(); pvSetXf();
     return;
   }
   if (!pvDrag) return;
   pvDx = e.clientX - pvX0;
-  if (pvZoom > 1.02) { // у зумі горизонтальний рух — панорама, не гортання
-    pvPanX = pvPanBase + pvDx * 0.9; pvClampPan(); pvSetXf();
+  if (pvZoom > 1.02) { // у зумі будь-який рух — панорама в обидва боки, не гортання
+    pvPanX = pvPanXb + (e.clientX - pvX0);
+    pvPanY = pvPanYb + (e.clientY - pvY0);
+    pvClampPan(); pvSetXf();
   } else {
     const atEdge = (pvDx < 0 && PV.i >= PV.list.length - 1) || (pvDx > 0 && PV.i === 0);
     PVI().style.transform = "translateX(" + (atEdge ? pvDx * 0.22 : pvDx * 0.7) + "px)";
@@ -373,13 +391,19 @@ function pvEnd(e, cancel) {
   if (pvPts.size < 2 && pvPinching) { // магніт: близько до 1× — притягує назад
     pvPinching = false;
     pvSwiped = true; setTimeout(() => pvSwiped = false, 350); // pinch не має «тапнути» cover
-    if (pvZoom < 1.1) { pvZoom = 1; pvPanX = 0; }
+    if (pvZoom < 1.1) { pvZoom = 1; }
+    pvClampPan();
     PVI().style.transition = "transform .2s ease"; pvSetXf();
   }
   if (!pvDrag) return;
   pvDrag = false;
   const img = PVI(), w = innerWidth;
-  if (pvZoom > 1.02) return; // панорама у зумі — без переходу на інше фото
+  if (pvZoom > 1.02) { // панорама у зумі — без переходу на інше фото; рух не має «тапнути» cover
+    if (Math.abs(e.clientX - pvX0) > 12 || Math.abs((e.clientY || pvY0) - pvY0) > 12) {
+      pvSwiped = true; setTimeout(() => pvSwiped = false, 350);
+    }
+    return;
+  }
   const moved = Math.abs(pvDx) > Math.max(50, w * 0.12) && Math.abs(pvDx) > Math.abs((e.clientY || pvY0) - pvY0);
   const dir = cancel || !moved ? 0 : (pvDx < 0 ? 1 : -1);
   if (dir === 0) { // кид назад до місця
