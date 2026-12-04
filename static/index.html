@@ -6,8 +6,8 @@
 <title>Мережевий плеєр</title>
 <link rel="manifest" href="/static/manifest.json">
 <meta name="theme-color" content="#0d1117">
-<link rel="stylesheet" href="/static/style.css?v=30">
-<link rel="stylesheet" href="/static/style_e2.css?v=30">
+<link rel="stylesheet" href="/static/style.css?v=31">
+<link rel="stylesheet" href="/static/style_e2.css?v=31">
 </head>
 <body>
 <header class="topbar">
@@ -29,6 +29,12 @@
         <button class="btn lang" data-lang="uk">Українська</button>
         <button class="btn lang" data-lang="en">English</button></div>
       <div class="menu-sec"><span data-i18n="menu.theme">Тема:</span> <label class="switch"><input type="checkbox" id="themechk"> <span data-i18n="menu.light">світла</span></label></div>
+      <div class="menu-sec" id="rescansec">
+        <b data-i18n="menu.rescan_h">Оновлення реєстру</b>
+        <div class="rescanrow"><button id="rescanbtn" class="btn rescan">⟳ Пересканувати систему та мережу</button></div>
+        <div id="rescanprog" class="rescan-line"></div>
+        <div id="rescanrep" class="rescan-rep"></div>
+      </div>
       <div class="menu-sec"><b data-i18n="menu.roots">Джерела (медіапапки)</b><div id="rootslist" class="roots"></div></div>
       <div class="menu-sec"><b data-i18n="menu.suggested">Знайдено, але не додано</b><div id="suggested" class="roots"></div></div>
       <div class="menu-sec" id="about"></div>
@@ -137,7 +143,7 @@
 </div>
 
 <div id="toast" class="toast hidden"></div>
-<script src="/static/i18n.js?v=30"></script>
-<script src="/static/app.js?v=30"></script>
+<script src="/static/i18n.js?v=31"></script>
+<script src="/static/app.js?v=31"></script>
 </body>
 </html>

@@ -70,18 +70,34 @@ def local_shares():
             pending = tok[0].lower()
     return m
 
-def discover(cfg, extra_roots=()):
-    """manual+extra корені; мережеві знахідки (власні UNC -> локальні шляхи)."""
+def discover(cfg, extra_roots=(), progress=None):
+    """manual+extra корені; медіапапки на локальних дисках і в мережі."""
+    def stage(txt):
+        if progress:
+            try:
+                progress(txt)
+            except Exception:
+                pass
     manual = list(cfg.get("manual_roots", [])) + list(extra_roots)
     media, suggested, hosts_info = [], [], []
+    dmax = int(cfg.get("max_scan_depth", 3))
+    stage("system: local drives")
+    for droot, dlabel in local_drives(cfg):
+        stage(f"system: {droot} ({dlabel or 'no label'})")
+        f, s = walk_root(droot, dlabel, cfg, dmax)
+        media += f
+        suggested += s
     hosts, mine = discover_hosts(cfg)
-    for host in sorted(hosts):
+    hs = sorted(hosts)
+    stage(f"network: {len(hs)} hosts")
+    for i, host in enumerate(hs, 1):
+        stage(f"network {i}/{len(hs)}: {host}")
         shs = shares_of(host)
         hosts_info.append({"host": host, "shares": shs, "online": bool(shs),
                            "self": host in mine})
         for sh in shs:
             try:
-                f, s = walk_share(host, sh, cfg, int(cfg.get("max_scan_depth", 3)))
+                f, s = walk_share(host, sh, cfg, dmax)
                 media += f
                 suggested += s
             except OSError:
@@ -138,10 +154,10 @@ def _count_videos(path, exts):
     except OSError:
         return 0
 
-def walk_share(host, share, cfg, max_depth):
-    """Повертає (media_roots, suggested) всередині однієї шари."""
+def walk_root(root, rname, cfg, max_depth):
+    r"""Повертає (media_roots, suggested) під root. root — \\host\share або
+    локальний диск X:\\; rname — ім'я шари чи мітка тома (для патерну на глибині 0)."""
     exts = set(cfg.get("video_ext", []))
-    root = f"\\\\{host}\\{share}"
     found, suggested = [], []
     stack = [(root, 0)]
     while stack:
@@ -152,11 +168,11 @@ def walk_share(host, share, cfg, max_depth):
             continue
         dirs = [e for e in entries if e.is_dir() and not _is_excluded(e.name, cfg)]
         nvid = _count_videos(path, exts)
-        if depth > 0 and (_match_pattern(os.path.basename(path), cfg) or path == root and _match_pattern(share, cfg)):
-            found.append(path)
-            continue
-        if path == root and _match_pattern(share, cfg):
+        if depth == 0 and _match_pattern(rname, cfg):
             found.append(root)
+            continue
+        if depth > 0 and _match_pattern(os.path.basename(path), cfg):
+            found.append(path)
             continue
         if nvid >= 3 and depth > 0:
             suggested.append(path)
@@ -164,3 +180,43 @@ def walk_share(host, share, cfg, max_depth):
             for d in dirs:
                 stack.append((d.path, depth + 1))
     return found, suggested
+
+def walk_share(host, share, cfg, max_depth):
+    return walk_root(f"\\\\{host}\\{share}", share, cfg, max_depth)
+
+def local_drives(cfg=None):
+    """[(root, label)] — локальні фіксовані/знімні диски сервера, крім системного.
+    Мережеві (w:\\) і CD пропускаємо: перші й так видно через шари, другі — не медіа.
+    cfg.exclude_local_drive_labels — ярлики-стопери (напр. «google» для монтованого
+    Google Drive: його вміст уже індексується через локальні шляхи, а ffprobe по
+    хмарних плейсхолдерах качав би файли з інтернету)."""
+    out = []
+    if os.name != "nt":
+        return out
+    stop = [s.lower() for s in (cfg or {}).get("exclude_local_drive_labels", [])]
+    try:
+        import ctypes
+        k32 = ctypes.windll.kernel32
+        mask = k32.GetLogicalDrives()
+        sysdrv = (os.environ.get("SystemDrive", "C:") + "\\").upper()
+        for i in range(26):
+            if not (mask & (1 << i)):
+                continue
+            root = chr(ord("A") + i) + ":\\"
+            if root.upper() == sysdrv:
+                continue
+            try:
+                if k32.GetDriveTypeW(ctypes.c_wchar_p(root)) not in (2, 3):
+                    continue
+                buf = ctypes.create_unicode_buffer(262)
+                ok = k32.GetVolumeInformationW(ctypes.c_wchar_p(root), buf, 261,
+                                               None, None, None, None, 0)
+                label = (buf.value or "") if ok else ""
+                if any(s in label.lower() for s in stop):
+                    continue
+                out.append((root, label))
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return out

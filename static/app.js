@@ -60,13 +60,14 @@ async function getFolders() {
 function renderStatus() {
   const c = STATE.counts || {};
   const age = STATE.last_scan ? Math.round((Date.now() / 1000 - STATE.last_scan) / 60) : null;
-  const scan = STATE.scan_status === "running" ? t("status.scanning") :
+  const scan = STATE.scan_status === "running" ? t("status.scanning") + (STATE.scan_stage || "") :
     (String(STATE.scan_status).startsWith("error") ? " · " + STATE.scan_status : "");
   const on = (STATE.roots || []).filter(r => r.online).length;
   $("#statusline").textContent =
     `${t("status.roots")} ${on} · 🎬 ${c.video ?? "—"} · 🖼 ${c.image ?? "—"} · ♪ ${c.audio ?? "—"}` +
     (age != null ? ` · ${t("status.updated")} ${age < 1 ? t("status.now") : t("status.minago", { n: age })}` : "") + scan;
   $("#refresh").classList.toggle("active", STATE.scan_status === "running");
+  renderRescan();
   applyAppTitle();
   $("#about").innerHTML = t("menu.about", { host: esc(location.host), ver: esc(STATE.version || "") });
 }
@@ -96,6 +97,33 @@ function renderMenu() {
       row.append(x); }
     rl.appendChild(row);
   });
+}
+/* ---------- блок «Оновлення реєстру» у меню ---------- */
+function fmtScanDur(s) {
+  const m = Math.floor(s / 60), r = s % 60;
+  return (m ? t("rescan.min", { n: m }) : "") + (m && r ? " " : "") + (r || !m ? t("rescan.sec", { n: r }) : "");
+}
+function renderRescan() {
+  const btn = $("#rescanbtn"); if (!btn) return;
+  const run = STATE.scan_status === "running";
+  btn.disabled = run;
+  btn.textContent = run ? t("rescan.running") : t("menu.rescan");
+  $("#rescanprog").textContent = run ? (STATE.scan_stage || t("rescan.starting")) : "";
+  const rep = $("#rescanrep"); rep.innerHTML = "";
+  const r = STATE.scan_result;
+  if (run || !r || !r.ts) return;
+  const cap = a => a.slice(0, 12);
+  const lines = [];
+  const gb = n => Math.round(n / (1024 ** 3));
+  cap(r.added).forEach(a => lines.push("＋ " + esc(a.path) +
+    ` · 🎬 ${a.v} · 🖼 ${a.i} · ♪ ${a.a} · ${gb(a.size)} ${t("unit.gb")}`));
+  cap(r.moved).forEach(m => lines.push("⇄ " + esc(m.from) + " → " + esc(m.to)));
+  cap(r.removed).forEach(p => lines.push("－ " + esc(p)));
+  cap(r.offline).forEach(p => lines.push("⚪ " + esc(p)));
+  cap(r.back).forEach(p => lines.push("🟢 " + esc(p)));
+  if (!lines.length) { rep.append(el("div", "rep-line", t("rescan.nochange"))); return; }
+  rep.append(el("div", "rep-head", t("rescan.done", { d: fmtScanDur(r.elapsed) })));
+  lines.forEach(h => rep.append(el("div", "rep-line", h)));
 }
 
 /* ---------- навігація ---------- */
@@ -742,7 +770,12 @@ $("#themechk").onchange = e => document.body.classList.toggle("light", e.target.
 $("#helpbtn").onclick = () => $("#help").classList.remove("hidden");
 $("#helpclose").onclick = () => $("#help").classList.add("hidden");
 $("#help").addEventListener("click", e => { if (e.target.id === "help") $("#help").classList.add("hidden"); });
-$("#refresh").onclick = async () => { await fetch("/api/refresh", { method: "POST" }); renderStatus(); pollScan(); };
+$("#refresh").onclick = startScan;
+$("#rescanbtn").onclick = startScan;
+async function startScan() {
+  await fetch("/api/refresh", { method: "POST" });
+  renderStatus(); pollScan();
+}
 
 /* зміна мови: статичні рядки оновлює applyLang(), тут — динамічні блоки */
 function onLangChange() {

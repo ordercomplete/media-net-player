@@ -8,7 +8,7 @@ const I18N = {
     "app.title": "Мережевий плеєр",
     "status.loading": "завантаження…",
     "status.roots": "джерел",
-    "status.scanning": " · сканування…",
+    "status.scanning": " · скануємо: ",
     "status.updated": "оновлено",
     "status.now": "щойно",
     "status.minago": "{n} хв тому",
@@ -30,6 +30,14 @@ const I18N = {
     "menu.about": "Сервер: <b>{host}</b> · версія {ver}",
     "menu.add": "+ Додати",
     "menu.offline": "⚠ офлайн: ",
+    "menu.rescan_h": "Оновлення реєстру",
+    "menu.rescan": "⟳ Пересканувати систему та мережу",
+    "rescan.running": "⟳ Сканування…",
+    "rescan.starting": "підготовка",
+    "rescan.done": "Готово за {d}:",
+    "rescan.nochange": "Без змін — реєстр актуальний.",
+    "rescan.sec": "{n} с",
+    "rescan.min": "{n} хв",
     "badge.offline": "офлайн",
     "badge.empty": "порожня",
     "home.noroots": "Немає доступних джерел. Перевір шари в мережі та натисни ⟳.",
@@ -89,10 +97,12 @@ const I18N = {
       + "показ кожні 3 / 5 / 10 секунд; ⤢ — заповнити екран обрізанням.",
     "help.audio_h": "Аудіо",
     "help.audio": "Натиск на ♪ відкриває панель знизу: грати/пауза і перемотка.",
-    "help.sources_h": "Джерела та авто-скан",
-    "help.sources": "Сервер сам шукає папки з словом <i>відео / video / кіно</i> на всіх комп'ютерах мережі. "
-      + "Пересканування — автоматичне кожні 30 хвилин і миттєве кнопкою ⟳. Перенесли диск на інший "
-      + "ПК — він підхопиться сам. У меню (☰) видно всі джерела і додані вручну.",
+    "help.sources_h": "Джерела та оновлення",
+    "help.sources": "Сервер шукає папки з словом <i>відео / video / кіно</i> на всіх комп'ютерах "
+      + "мережі та на своїх локальних дисках. Оновлення — по кнопці: «Пересканувати систему та "
+      + "мережу» в меню (☰) або ⟳ угорі. Під час сканування видно етапи, після — звіт: що "
+      + "додалося, зникло або переїхало (диск переставили на інший ПК). Авто-скан вимкнено — "
+      + "реєстр змінюється лише коли ти натиснув.",
     "help.mobile_h": "Телефон / планшет",
     "help.mobile": "Відкрийте адресу сервера в Chrome і «Додати на головний екран» — буде окрема програма "
       + "без адресного рядка.",
@@ -104,7 +114,7 @@ const I18N = {
     "app.title": "Network Player",
     "status.loading": "loading…",
     "status.roots": "sources",
-    "status.scanning": " · scanning…",
+    "status.scanning": " · scanning: ",
     "status.updated": "updated",
     "status.now": "just now",
     "status.minago": "{n} min ago",
@@ -126,6 +136,14 @@ const I18N = {
     "menu.about": "Server: <b>{host}</b> · version {ver}",
     "menu.add": "+ Add",
     "menu.offline": "⚠ offline: ",
+    "menu.rescan_h": "Refresh library",
+    "menu.rescan": "⟳ Rescan system and network",
+    "rescan.running": "⟳ Scanning…",
+    "rescan.starting": "starting",
+    "rescan.done": "Done in {d}:",
+    "rescan.nochange": "No changes — library is up to date.",
+    "rescan.sec": "{n} s",
+    "rescan.min": "{n} min",
     "badge.offline": "offline",
     "badge.empty": "empty",
     "home.noroots": "No sources available. Check network shares and press ⟳.",
@@ -185,11 +203,12 @@ const I18N = {
       + "show every 3 / 5 / 10 seconds; ⤢ — fill the screen by cropping.",
     "help.audio_h": "Audio",
     "help.audio": "Tapping ♪ opens a bottom bar: play/pause and seeking.",
-    "help.sources_h": "Sources & auto-scan",
-    "help.sources": "The server automatically finds folders whose name contains <i>video / films / movies</i> "
-      + "on every computer in the network. Rescans run automatically every 30 minutes and instantly "
-      + "with the ⟳ button. Moved a drive to another PC? It gets picked up on its own. "
-      + "The menu (☰) shows all sources, including manually added ones.",
+    "help.sources_h": "Sources & refresh",
+    "help.sources": "The server looks for folders named <i>video / films / movies</i> on every computer "
+      + "in the network and on its own local drives. Refresh is button-driven: “Rescan system and "
+      + "network” in the menu (☰) or the ⟳ icon on top. While scanning you see the stages; after — "
+      + "a report of what was added, lost or moved (a drive relocated to another PC). Auto-scan is "
+      + "off — the library changes only when you press the button.",
     "help.mobile_h": "Phone / tablet",
     "help.mobile": "Open the server address in Chrome and choose “Add to home screen” — you get a "
       + "standalone app without an address bar.",

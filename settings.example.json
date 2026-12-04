@@ -11,6 +11,7 @@
   "audio_ext": [".mp3", ".wav", ".flac", ".m4a", ".aac", ".ogg", ".opus", ".wma"],
   "max_walk_depth": 4,
   "rescan_minutes": 30,
+  "exclude_local_drive_labels": ["google"],
   "exclude_root_parts": ["\\cache\\", "\\build\\", "node_modules"],
   "subs_ext": [".srt", ".vtt"],
   "min_video_size_mb_discovered": 50,

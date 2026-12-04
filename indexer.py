@@ -132,7 +132,7 @@ def _file_entry(path, name, size, mtime, cfg, cache, budget, root):
     ent["ep"] = ep
     return ent
 
-def build(roots, cfg, cache):
+def build(roots, cfg, cache, progress=None, labels=None):
     """roots: [(path, manual)]. E2 «папки+типи»: повертає (folders, files_by_id).
     folders — кожен каталог від кореня вниз (з підсумковими count);
     files — відео/зображення/аудіо, категорія суто за розширенням файлу."""
@@ -151,7 +151,9 @@ def build(roots, cfg, cache):
         n = folders.get(path)
         if n is None:
             base = os.path.basename(path.rstrip("\\/"))
-            n = {"path": path, "name": base or path, "parent": parent, "root": root,
+            # для кореня-диска (E:\) показуємо мітку тома замість «E:»
+            shown = (labels or {}).get(path.lower().rstrip("\\/")) or base or path
+            n = {"path": path, "name": shown, "parent": parent, "root": root,
                  "v": 0, "i": 0, "a": 0, "size": 0, "mtime": 0}
             folders[path] = n
         return n
@@ -194,6 +196,8 @@ def build(roots, cfg, cache):
                         m = RE_SE.search(fn) or RE_X.search(fn)
                         ent["ep"] = {"s": int(m.group(1)), "e": int(m.group(2))} if m else None
                     files[ent["id"]] = ent
+                    if progress and len(files) % 250 == 0:
+                        progress(f"index: {len(files)} files")
         except OSError:
             continue
     # підсумкові лічильники «всередині» (для карток папок)

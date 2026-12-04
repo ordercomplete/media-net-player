@@ -9,10 +9,11 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE)
 import discovery, indexer, streamer
 
-VERSION = "0.2-E2"
+VERSION = "0.3-E3"
 SETTINGS = json.load(open(os.path.join(BASE, "settings.json"), encoding="utf-8"))
 LOCK = threading.RLock()
-STATE = {"scan_status": "idle", "last_scan": 0, "hosts": [], "roots": [],
+STATE = {"scan_status": "idle", "scan_stage": "", "scan_result": None,
+         "last_scan": 0, "hosts": [], "roots": [],
          "suggested": [], "counts": {"video": 0, "image": 0, "audio": 0},
          "hostnames": {}, "machine": socket.gethostname(),
          "version": VERSION, "app_name": SETTINGS.get("app_name", "Мережевий плеєр")}
@@ -34,6 +35,7 @@ def _load_sidecars():
         STATE["roots"] = data.get("roots", [])
         STATE["suggested"] = data.get("suggested", [])
         STATE["hostnames"] = data.get("hostnames", {}) or STATE["hostnames"]
+        STATE["scan_result"] = data.get("scan_result")
         STATE["last_scan"] = data.get("ts", 0)
         _recalc_counts()
     except Exception:
@@ -64,15 +66,32 @@ def load_extra():
     except Exception:
         return []
 
+def _root_stats(path):
+    n = FOLDERS.get(path) or {}
+    return {"path": path, "v": n.get("v", 0), "i": n.get("i", 0),
+            "a": n.get("a", 0), "size": n.get("size", 0)}
+
 def scan_worker():
     global FOLDERS, FILES, CACHE, STATE
+    t0 = time.time()
     with LOCK:
         if STATE["scan_status"] == "running":
             return
         STATE["scan_status"] = "running"
+        STATE["scan_stage"] = "start"
+        # знімок реєстра ДО перезапису — для звіту «що змінилось»
+        old_roots = {r["path"].lower(): dict(r) for r in STATE["roots"]}
+        old_stats = {}
+        for r in STATE["roots"]:
+            n = FOLDERS.get(r["path"]) or {}
+            old_stats[r["path"].lower()] = (n.get("v", 0), n.get("i", 0),
+                                            n.get("a", 0), n.get("size", 0))
     try:
         extra = load_extra()
-        manual, netroots, suggested, hosts = discovery.discover(SETTINGS, extra)
+        def stage(txt):
+            with LOCK:
+                STATE["scan_stage"] = txt
+        manual, netroots, suggested, hosts = discovery.discover(SETTINGS, extra, progress=stage)
         excl = [s.lower() for s in SETTINGS.get("exclude_root_parts", [])]
         def bad(p):
             pl = p.lower()
@@ -81,7 +100,8 @@ def scan_worker():
         netroots = [r for r in netroots if not bad(r)]
         suggested = [r for r in suggested if not bad(r)]
         roots = [(r, True) for r in manual] + [(r, False) for r in netroots]
-        tree, files = indexer.build([r for r in roots], SETTINGS, CACHE)
+        labels = {d.lower().rstrip("\\/"): lbl for d, lbl in discovery.local_drives(SETTINGS) if lbl}
+        tree, files = indexer.build(roots, SETTINGS, CACHE, progress=stage, labels=labels)
         with LOCK:
             FOLDERS.clear()
             for n in tree["folders"]:
@@ -112,11 +132,40 @@ def scan_worker():
             STATE["hosts"] = hosts
             resolve_hostnames([h["host"] if isinstance(h, dict) else h for h in hosts])
             _recalc_counts()
+            # ---------- звіт: що змінилось у реєстрі ----------
+            new_keys = {r["path"].lower() for r in STATE["roots"]}
+            added = [r for r in STATE["roots"] if r["path"].lower() not in old_roots]
+            removed_keys = [k for k in old_roots if k not in new_keys]
+            moved = []
+            for ar in added:  # той самий вміст за новим шляхом = переміщення диска
+                st = FOLDERS.get(ar["path"]) or {}
+                fp = (st.get("v", 0), st.get("i", 0), st.get("a", 0), st.get("size", 0))
+                if sum(fp[:3]) == 0:
+                    continue
+                for k in list(removed_keys):
+                    if old_stats.get(k) == fp:
+                        moved.append({"from": old_roots[k]["path"], "to": ar["path"]})
+                        removed_keys.remove(k)
+                        break
+            mto = {m["to"] for m in moved}
+            def flip(was, now):
+                return [r["path"] for r in STATE["roots"]
+                        if r["path"].lower() in old_roots
+                        and bool(old_roots[r["path"].lower()].get("online")) == was
+                        and bool(r["online"]) == now]
+            STATE["scan_result"] = {
+                "ts": time.time(), "elapsed": round(time.time() - t0),
+                "added": [_root_stats(r["path"]) for r in added if r["path"] not in mto],
+                "removed": [old_roots[k]["path"] for k in removed_keys],
+                "moved": moved, "offline": flip(True, False), "back": flip(False, True),
+            }
             STATE["last_scan"] = time.time()
             STATE["scan_status"] = "idle"
+            STATE["scan_stage"] = ""
             indexer.save_cache(BASE, CACHE)
             json.dump({"ts": STATE["last_scan"], "roots": STATE["roots"],
                        "suggested": suggested, "hostnames": STATE["hostnames"],
+                       "scan_result": STATE["scan_result"],
                        "folders": tree["folders"],
                        "files": files},
                       open(os.path.join(BASE, "index.json"), "w", encoding="utf-8"),
@@ -124,6 +173,7 @@ def scan_worker():
     except Exception as e:
         with LOCK:
             STATE["scan_status"] = f"error: {e}"
+            STATE["scan_stage"] = ""
 
 # ---------- позиції перегляду ----------
 import subprocess
@@ -339,12 +389,15 @@ def main():
         print(f"[Мережевий плеєр] порт {port} вже зайнятий — інший екземпляр працює, вихід ({e})")
         return
     threading.Thread(target=scan_worker, daemon=True).start()
-    iv = int(SETTINGS.get("rescan_minutes", 360)) * 60
-    def periodic():
-        while True:
-            time.sleep(iv)
-            scan_worker()
-    threading.Thread(target=periodic, daemon=True).start()
+    iv = int(SETTINGS.get("rescan_minutes", 30)) * 60
+    if iv > 0:
+        def periodic():
+            while True:
+                time.sleep(iv)
+                scan_worker()
+        threading.Thread(target=periodic, daemon=True).start()
+    else:
+        print("[Мережевий плеєр] авто-скан вимкнено (rescan_minutes=0) — оновлення кнопкою")
     print(f"[Мережевий плеєр] {VERSION} слухаю 0.0.0.0:{port}")
     srv.serve_forever()
 
