@@ -383,8 +383,11 @@ def main():
                        for m in [re.match(r"^\\\\([^\\]+)", r["path"])] if m})
     port = int(SETTINGS.get("port", 8090))
     try:
+        # ВАЖЛИВО: allow_reuse_address ставиться ДО bind() — конструктор ThreadingHTTPServer
+        # биндить порт одразу; на Windows із SO_REUSEADDR два екземпляри мовчки сідають
+        # на один порт, і «зупинка сервіра» вбиває лише один із них.
+        ThreadingHTTPServer.allow_reuse_address = False
         srv = ThreadingHTTPServer(("0.0.0.0", port), H)
-        srv.allow_reuse_address = False
     except OSError as e:
         print(f"[Мережевий плеєр] порт {port} вже зайнятий — інший екземпляр працює, вихід ({e})")
         return
