@@ -51,10 +51,11 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface
-        fun shareFile(name: String, url: String) {
+        fun shareFile(name: String, url: String, link: String) {
             Thread {
                 try {
                     val conn = URL(url).openConnection() as HttpURLConnection
+                    conn.connectTimeout = 10000; conn.readTimeout = 60000
                     val safe = name.replace(Regex("[^A-Za-z0-9._\\-]"), "_").take(80)
                     val f = File(cacheDir, "share_" + System.currentTimeMillis() + "_" + safe)
                     conn.inputStream.use { inp -> f.outputStream().use { inp.copyTo(it) } }
@@ -67,6 +68,7 @@ class MainActivity : ComponentActivity() {
                     runOnUiThread { startActivity(Intent.createChooser(i, null)) }
                 } catch (e: Exception) {
                     android.util.Log.e("NETPLAYER", "shareFile fail: $e")
+                    shareText(name, link) /* у найгіршому разі — хоча б посилання */
                 }
             }.start()
         }
@@ -103,7 +105,7 @@ class MainActivity : ComponentActivity() {
             mediaPlaybackRequiresUserGesture = false
             useWideViewPort = true
             loadWithOverviewMode = true
-            userAgentString = userAgentString + " NetPlayerApp/1.0"
+            userAgentString = userAgentString + " NetPlayerApp/" + BuildConfig.VERSION_NAME
         }
         web.setBackgroundColor(0xFF0B0B10.toInt())
         if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)

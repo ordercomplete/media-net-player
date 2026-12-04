@@ -11,8 +11,8 @@ android {
         applicationId = "ua.netplayer.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 5
-        versionName = "0.3-E4"
+        versionCode = 6
+        versionName = "0.3-E4.1"
     }
 
     buildTypes {
