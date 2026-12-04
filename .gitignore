@@ -13,3 +13,6 @@ mobile-android/.gradle/
 mobile-android/local.properties
 netplayer-0.2-E2.1-debug.apk
 netplayer-0.2-E2.2-debug.apk
+
+# збірки APK — в Git не йдуть, публікуються як реліз
+netplayer-*.apk
