@@ -134,7 +134,14 @@ async function doShare(e) {
   const NP = window.NetPlayer;
   if (NP && NP.shareText) {
     try {
-      if (e.kind === "i" && NP.shareFile) { NP.shareFile(e.name || e.title, location.origin + "/file/" + e.id, link); toast(t("toast.preparing")); return; }
+      const MAXF = 1600 * 1024 * 1024; /* межі месенджерів (~2 ГБ) + місце в кеші телефона */
+      const big = e.kind === "v" && (e.size || 0) > MAXF;
+      if (!big && NP.shareFile) {
+        NP.shareFile(e.name || e.title, location.origin + "/file/" + e.id, link);
+        toast(t("toast.preparing"));
+        return;
+      }
+      if (big) toast(t("toast.bigfile", { gb: Math.round((e.size || 0) / 1073741824) }));
       NP.shareText(e.title, link);
       return;
     } catch (err) {}
