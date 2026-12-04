@@ -29,7 +29,7 @@ import java.net.URL
 class MainActivity : ComponentActivity() {
 
     companion object {
-        const val DEFAULT_URL = "http://192.168.1.161:8090/?embedded=1"
+        const val DEFAULT_URL = "http://192.168.1.100:8090/?embedded=1"
     }
 
     private lateinit var root: FrameLayout
