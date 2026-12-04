@@ -2,19 +2,29 @@ package ua.netplayer.app
 
 import android.annotation.SuppressLint
 import android.app.AlertDialog
+import android.app.DownloadManager
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.os.Environment
 import android.view.View
 import android.view.WindowManager
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import ua.netplayer.app.BuildConfig
 import android.widget.EditText
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.OnBackPressedDispatcher
+import androidx.core.content.FileProvider
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 
 class MainActivity : ComponentActivity() {
 
@@ -26,6 +36,55 @@ class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
     private var customView: View? = null
     private var customCallback: WebChromeClient.CustomViewCallback? = null
+
+    /* місток для кнопок ↗/⤓: WebView не має Web Share API — поділ і збереження
+       робить рідний Android (вибір Telegram/Viber/WhatsApp/пошти, DownloadManager) */
+    inner class WebBridge {
+        @JavascriptInterface
+        fun shareText(title: String, url: String) {
+            val i = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, title)
+                putExtra(Intent.EXTRA_TEXT, "$title\n$url")
+            }
+            runOnUiThread { startActivity(Intent.createChooser(i, null)) }
+        }
+
+        @JavascriptInterface
+        fun shareFile(name: String, url: String) {
+            Thread {
+                try {
+                    val conn = URL(url).openConnection() as HttpURLConnection
+                    val safe = name.replace(Regex("[^A-Za-z0-9._\\-]"), "_").take(80)
+                    val f = File(cacheDir, "share_" + System.currentTimeMillis() + "_" + safe)
+                    conn.inputStream.use { inp -> f.outputStream().use { inp.copyTo(it) } }
+                    val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.fileprovider", f)
+                    val i = Intent(Intent.ACTION_SEND).apply {
+                        type = contentResolver.getType(uri) ?: "image/jpeg"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    runOnUiThread { startActivity(Intent.createChooser(i, null)) }
+                } catch (e: Exception) {
+                    android.util.Log.e("NETPLAYER", "shareFile fail: $e")
+                }
+            }.start()
+        }
+
+        @JavascriptInterface
+        fun saveFile(name: String, url: String) {
+            try {
+                val req = DownloadManager.Request(Uri.parse(url)).apply {
+                    setTitle(name)
+                    setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
+                    setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                }
+                (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(req)
+            } catch (e: Exception) {
+                android.util.Log.e("NETPLAYER", "saveFile fail: $e")
+            }
+        }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -47,6 +106,8 @@ class MainActivity : ComponentActivity() {
             userAgentString = userAgentString + " NetPlayerApp/1.0"
         }
         web.setBackgroundColor(0xFF0B0B10.toInt())
+        if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
+        web.addJavascriptInterface(WebBridge(), "NetPlayer")
 
         web.webChromeClient = object : WebChromeClient() {
             override fun onShowCustomView(view: View, callback: CustomViewCallback) {
