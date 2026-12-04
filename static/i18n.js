@@ -60,7 +60,11 @@ const I18N = {
     "pv.space": "Пробіл",
     "pv.int": "Інтервал слайд-шоу",
     "pv.s3": "3 с", "pv.s5": "5 с", "pv.s10": "10 с",
-    "pv.fit": "На весь екран",
+    "pv.fs": "На весь екран без рамок",
+    "pv.cover": "Заповнити екран обрізанням",
+    "btn.share": "Поділитися",
+    "btn.save": "Зберегти на телефон",
+    "toast.saving": "Зберігаємо у «Завантаження»…",
     "pv.close": "Закрити (Esc)",
     "pv.first": "Це перше зображення",
     "pv.last": "Це останнє зображення",
@@ -94,7 +98,10 @@ const I18N = {
       + "З клавіатури: Space, ← → (з Shift — хвилина), ↑ ↓ гучність, M — тихий режим, F — фулскрін, Esc — назад.",
     "help.photos_h": "Фото та слайд-шоу",
     "help.photos": "Тап по фото — на весь екран; свайп або ‹ › — гортати; «▶ Слайд-шоу» — автоматичний "
-      + "показ кожні 3 / 5 / 10 секунд; ⤢ — заповнити екран обрізанням.",
+      + "показ кожні 3 / 5 / 10 секунд. Щипок двома пальцями — зум, у зумі картина тягнеться "
+      + "пальцем у будь-який бік. ⛶ — фото на весь екран без рамок (як відео), ⤢ — заповнити "
+      + "екран обрізанням. ↗ — надіслати фото у Telegram/Viber/WhatsApp/пошту чи зберегти, "
+      + "⤓ — зберегти копію на цей пристрій.",
     "help.audio_h": "Аудіо",
     "help.audio": "Натиск на ♪ відкриває панель знизу: грати/пауза і перемотка.",
     "help.sources_h": "Джерела та оновлення",
@@ -166,7 +173,11 @@ const I18N = {
     "pv.space": "Space",
     "pv.int": "Slideshow interval",
     "pv.s3": "3 s", "pv.s5": "5 s", "pv.s10": "10 s",
-    "pv.fit": "Fullscreen",
+    "pv.fs": "Fullscreen, no frames",
+    "pv.cover": "Fill screen (crop edges)",
+    "btn.share": "Share",
+    "btn.save": "Save to phone",
+    "toast.saving": "Saving to Downloads…",
     "pv.close": "Close (Esc)",
     "pv.first": "This is the first image",
     "pv.last": "This is the last image",
@@ -200,7 +211,10 @@ const I18N = {
       + "Keyboard: Space, ← → (with Shift — a minute), ↑ ↓ volume, M — mute, F — fullscreen, Esc — back.",
     "help.photos_h": "Photos & slideshow",
     "help.photos": "Tap a photo — fullscreen; swipe or ‹ › to page through; “▶ Slideshow” — automatic "
-      + "show every 3 / 5 / 10 seconds; ⤢ — fill the screen by cropping.",
+      + "show every 3 / 5 / 10 seconds. Pinch with two fingers — zoom; while zoomed the image "
+      + "drags freely with one finger. ⛶ — the photo on the whole screen, no frames (like video), "
+      + "⤢ — fill the screen by cropping. ↗ — send the photo to Telegram/Viber/WhatsApp/mail or "
+      + "save it, ⤓ — keep a copy on this device.",
     "help.audio_h": "Audio",
     "help.audio": "Tapping ♪ opens a bottom bar: play/pause and seeking.",
     "help.sources_h": "Sources & refresh",

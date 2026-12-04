@@ -40,6 +40,21 @@
   padding:10px 16px;background:#10151cee;border-top:1px solid #2a3140;backdrop-filter:blur(6px);color:#e6edf3}
 /* кнопки на темних оверлеях (фото-панель) — не залежать від теми */
 .pvbar .btn,.pvbar select{color:#e6edf3;background:#10151ccc;border:1px solid #ffffff33}
+/* E5: повноекранний режим фото — картиня на весь viewport, панелька як і так плаває поверх */
+.pv.full img{max-height:100vh}
+.pv.full img.cover{height:100vh}
+/* E5: кнопки ↗/⤓ у рядках */
+.rowbtn{flex:0 0 auto;font-size:16px;padding:4px 10px;line-height:1.2}
+/* E5: панель фото на вузьких екранах — переносимо групу кнопок, нічого не обрізається */
+@media (max-width:560px){
+  .pvbar{flex-wrap:wrap; gap:6px; padding:6px 8px}
+  .pvpos{min-width:56px}
+  .pvcap{flex:1 1 100%; order:3}
+  .pvbtns{flex:1 1 auto; flex-wrap:wrap; justify-content:flex-end; gap:6px}
+  #pvplay{font-size:12px; padding:6px 8px}
+  .pvbar select{max-width:72px}
+  .pvbar .btn.ico{padding:6px 8px}
+}
 .ab .btn{color:#e6edf3;border-color:#ffffff33}
 .abtitle{max-width:34vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px}
 .abseek{flex:1}

@@ -126,6 +126,43 @@ function renderRescan() {
   lines.forEach(h => rep.append(el("div", "rep-line", h)));
 }
 
+/* ---------- поділ і збереження (↗ / ⤓) ----------
+   APK (WebView) не має Web Share API — там рідний місток window.NetPlayer.
+   Фото ділиться файлом, відео — посиланням /p/<id> (файли по ГБ не в пам'ять). */
+async function doShare(e) {
+  const link = location.origin + "/p/" + e.id;
+  const NP = window.NetPlayer;
+  if (NP && NP.shareText) {
+    try {
+      if (e.kind === "i" && NP.shareFile) NP.shareFile(e.name || e.title, location.origin + "/file/" + e.id);
+      else NP.shareText(e.title, link);
+      return;
+    } catch (err) {}
+  }
+  if (e.kind === "i" && navigator.canShare) {
+    try {
+      const blob = await (await fetch("/file/" + e.id)).blob();
+      const file = new File([blob], e.name || (e.title + ".jpg"), { type: blob.type || "image/jpeg" });
+      if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: e.title }); return; }
+    } catch (err) { if (err && err.name === "AbortError") return; }
+  }
+  if (navigator.share) {
+    try { await navigator.share({ title: e.title, url: link }); return; }
+    catch (err) { if (err && err.name === "AbortError") return; }
+  }
+  navigator.clipboard?.writeText(link).then(() => toast(t("toast.copied")));
+}
+function doSave(e) {
+  const NP = window.NetPlayer;
+  if (NP && NP.saveFile) {
+    try { NP.saveFile(e.name || e.title, location.origin + "/file/" + e.id); toast(t("toast.saving")); return; }
+    catch (err) {}
+  }
+  const a = document.createElement("a");
+  a.href = "/file/" + e.id; a.download = e.name || e.title;
+  document.body.append(a); a.click(); a.remove();
+}
+
 /* ---------- навігація ---------- */
 let FMAP = new Map();
 async function rebuildFMAP() { FMAP = new Map((await getFolders()).map(n => [n.path, n])); }
@@ -237,6 +274,9 @@ function videoRow(e) {
   nm.append(el("div", "bname", esc(e.title)));
   nm.append(el("div", "bmt", metaVideo(e) + (e.mtime ? " · " + fmtDate(e.mtime) : "")));
   row.append(nm);
+  const sb = el("button", "btn ico rowbtn", "\u2197"); sb.title = t("btn.share");
+  sb.onclick = ev => { ev.stopPropagation(); doShare(e); };
+  row.append(sb);
   row.onclick = () => openPlayer(e.id, e);
   row.oncontextmenu = ev => { ev.preventDefault();
     navigator.clipboard?.writeText(location.origin + "/p/" + e.id).then(() => toast(t("toast.copied"))); };
@@ -276,6 +316,11 @@ async function renderSearch(main, q) {
       else { const row = el("div", "brow");
         row.append(el("span", "go", "🖼"), el("span", "nm", el("div", "bname", esc(e.title))));
         row.onclick = () => pvOpen(fs, fs.findIndex(x => x.id === e.id));
+        const sb = el("button", "btn ico rowbtn", "\u2197"); sb.title = t("btn.share");
+        sb.onclick = ev => { ev.stopPropagation(); doShare(e); };
+        const db = el("button", "btn ico rowbtn", "\u2913"); db.title = t("btn.save");
+        db.onclick = ev => { ev.stopPropagation(); doSave(e); };
+        row.append(sb, db);
         main.append(row); }
     });
   }
@@ -324,12 +369,36 @@ function pvPlay(on) {
   $("#pvplay").classList.toggle("active", on);
   if (on) PV.timer = setInterval(() => pvStep(1, true), PV.ms); // слайд-шоу йде по колу
 }
-function pvClose() { clearInterval(PV.timer); PV.timer = null; $("#pv").classList.add("hidden");
+function pvClose() { clearInterval(PV.timer); PV.timer = null;
+  $("#pv").classList.add("hidden"); $("#pv").classList.remove("full"); $("#pvfs").classList.remove("active");
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   $("#pvimg").removeAttribute("src"); }
 $("#pvclose").onclick = pvClose;
 $("#pvplay").onclick = () => pvPlay(!PV.timer);
 $("#pvint").onchange = e => { PV.ms = (+e.target.value) * 1000; if (PV.timer) pvPlay(true); };
 $("#pvfit").onclick = () => $("#pvimg").classList.toggle("cover");
+/* повноекранний режим фото: панелька — накладкою, картиня на весь екран;
+   у браузерній вкладці — ще й Fullscreen API (як #fsbtn у відео) */
+function pvFS(on) {
+  const pv = $("#pv");
+  if (on) {
+    pv.classList.add("full"); $("#pvfs").classList.add("active");
+    const embedded = new URLSearchParams(location.search).has("embedded") || /NetPlayerApp/i.test(navigator.userAgent);
+    const standalone = embedded || matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+    if (!standalone && pv.requestFullscreen) pv.requestFullscreen().catch(() => {});
+  } else {
+    pv.classList.remove("full"); $("#pvfs").classList.remove("active");
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }
+}
+$("#pvfs").onclick = () => pvFS(!$("#pv").classList.contains("full"));
+$("#pvshare").onclick = () => { const e = PV.list[PV.i]; if (e) doShare(e); };
+$("#pvsave").onclick = () => { const e = PV.list[PV.i]; if (e) doSave(e); };
+document.addEventListener("fullscreenchange", () => {
+  if (!document.fullscreenElement && !$("#pv").classList.contains("hidden")) {
+    $("#pv").classList.remove("full"); $("#pvfs").classList.remove("active");
+  }
+});
 $("#pvimg").onclick = () => { if (pvSwiped) return; $("#pvimg").classList.toggle("cover"); };
 /* жести: 1 палець — гортання (або 2D-панорама, якщо вже зумлено), 2 пальці — pinch-зум 1–4× */
 const pvPts = new Map();
@@ -709,6 +778,7 @@ $("#speedbtn").onclick = () => $("#speedmenu").classList.toggle("hidden");
 
 /* pip + fullscreen */
 $("#pipbtn").onclick = () => { try { V.requestPictureInPicture(); } catch { } };
+$("#sharebtn").onclick = () => { if (curEntry) doShare(curEntry); };
 function exitExpand() {
   setImm(false);
   PL().classList.remove("rot");
@@ -755,7 +825,7 @@ document.addEventListener("keydown", e => {
     if (e.key === "ArrowLeft") pvStep(-1);
     else if (e.key === "ArrowRight") pvStep(1);
     else if (e.key === " ") { e.preventDefault(); pvPlay(!PV.timer); }
-    else if (e.key === "Escape") pvClose();
+    else if (e.key === "Escape") { $("#pv").classList.contains("full") ? pvFS(false) : pvClose(); }
     return;
   }
   if (!$("#player").classList.contains("hidden")) {
