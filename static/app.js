@@ -134,8 +134,8 @@ async function doShare(e) {
   const NP = window.NetPlayer;
   if (NP && NP.shareText) {
     try {
-      if (e.kind === "i" && NP.shareFile) NP.shareFile(e.name || e.title, location.origin + "/file/" + e.id);
-      else NP.shareText(e.title, link);
+      if (e.kind === "i" && NP.shareFile) { NP.shareFile(e.name || e.title, location.origin + "/file/" + e.id, link); toast(t("toast.preparing")); return; }
+      NP.shareText(e.title, link);
       return;
     } catch (err) {}
   }
@@ -146,11 +146,30 @@ async function doShare(e) {
       if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: e.title }); return; }
     } catch (err) { if (err && err.name === "AbortError") return; }
   }
+  if (e.kind === "i" && !navigator.share) {
+    /* браузер телефону на http:// блокує Web Share — відкриваємо фото окремо:
+       там довге натискання / меню браузера дадуть «Поділитися» */
+    window.open(location.origin + "/file/" + e.id, "_blank");
+    toast(t("toast.opened"));
+    return;
+  }
   if (navigator.share) {
     try { await navigator.share({ title: e.title, url: link }); return; }
     catch (err) { if (err && err.name === "AbortError") return; }
   }
-  navigator.clipboard?.writeText(link).then(() => toast(t("toast.copied")));
+  copyFallback(link);
+}
+function copyFallback(link) {
+  let ok = false;
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = link; ta.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+    document.body.append(ta); ta.focus(); ta.select();
+    ok = document.execCommand("copy");
+    ta.remove();
+  } catch (err) {}
+  if (!ok && navigator.clipboard) { try { navigator.clipboard.writeText(link); ok = true; } catch (err) {} }
+  toast(t(ok ? "toast.copied" : "toast.link", { link }));
 }
 function doSave(e) {
   const NP = window.NetPlayer;
