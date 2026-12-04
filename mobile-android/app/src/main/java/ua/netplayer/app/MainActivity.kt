@@ -56,8 +56,12 @@ class MainActivity : ComponentActivity() {
                 try {
                     val conn = URL(url).openConnection() as HttpURLConnection
                     conn.connectTimeout = 10000; conn.readTimeout = 60000
-                    val safe = name.replace(Regex("[^A-Za-z0-9._\\-]"), "_").take(80)
-                    val f = File(cacheDir, "share_" + System.currentTimeMillis() + "_" + safe)
+                    /* ім'я лишаємо РОДНЕ (кирилицю не ламаємо) — так у Telegram/Viber
+                       файл видно під справжньою назвою; id-каталог виключає колізії */
+                    val safe = name.replace(Regex("[\\\\/:*?\"<>|\\r\\n\\t]"), "_").trim().take(140)
+                    val dir = File(cacheDir, "share/" + System.currentTimeMillis())
+                    dir.mkdirs()
+                    val f = File(dir, if (safe.contains(".")) safe else safe + ".jpg")
                     conn.inputStream.use { inp -> f.outputStream().use { inp.copyTo(it) } }
                     val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.fileprovider", f)
                     val i = Intent(Intent.ACTION_SEND).apply {
@@ -110,6 +114,8 @@ class MainActivity : ComponentActivity() {
         web.setBackgroundColor(0xFF0B0B10.toInt())
         if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
         web.addJavascriptInterface(WebBridge(), "NetPlayer")
+        /* кеш поділу (часом по сотнях МБ) чистимо при кожному запуску */
+        Thread { File(cacheDir, "share").deleteRecursively() }.start()
 
         web.webChromeClient = object : WebChromeClient() {
             override fun onShowCustomView(view: View, callback: CustomViewCallback) {
