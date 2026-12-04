@@ -146,6 +146,14 @@ async function doShare(e) {
       return;
     } catch (err) {}
   }
+  /* Windows на тому ж ПК, що й сервер: клацаємо рідний буфер —
+     файл у буфері, у месенджері Ctrl+V. (Web Share у браузері на http недоступний.) */
+  if (/Windows/i.test(navigator.userAgent) && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+    try {
+      const j = await (await fetch("/api/share", { method: "POST", body: JSON.stringify({ id: e.id }) })).json();
+      if (j.ok) { toast(t("toast.clip")); return; }
+    } catch (err) {}
+  }
   if (e.kind === "i" && navigator.canShare) {
     try {
       const blob = await (await fetch("/file/" + e.id)).blob();

@@ -9,7 +9,7 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE)
 import discovery, indexer, streamer
 
-VERSION = "0.3-E3"
+VERSION = "0.3-E5"
 SETTINGS = json.load(open(os.path.join(BASE, "settings.json"), encoding="utf-8"))
 LOCK = threading.RLock()
 STATE = {"scan_status": "idle", "scan_stage": "", "scan_result": None,
@@ -193,6 +193,24 @@ def save_pos(pos):
         json.dump(pos, f)
     os.replace(tmp, positions_path())
 
+def clip_files(path):
+    """Файл у буфер обміну Windows — еквівалент Ctrl+C у провіднику:
+    у Telegram/Viber/WhatsApp далі просто Ctrl+V. Тільки той самий ПК,
+    де сервер (буфер — локальний для сесії Windows)."""
+    if os.name != "nt":
+        return False
+    ps = ("Add-Type -AssemblyName System.Windows.Forms;"
+          "$s=[System.Collections.Specialized.StringCollection]::new();"
+          "$s.Add('" + path.replace("'", "''") + "');"
+          "[System.Windows.Forms.Clipboard]::SetFileDropList($s)")
+    try:
+        r = subprocess.run(["powershell", "-NoProfile", "-STA", "-Command", ps],
+                           capture_output=True, timeout=15)
+        return r.returncode == 0
+    except Exception:
+        return False
+
+
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -355,6 +373,12 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/api/refresh":
             threading.Thread(target=scan_worker, daemon=True).start()
             return self._send(200, {"ok": True})
+        if u.path == "/api/share":
+            b = self._body()
+            ent = FILES.get(b.get("id") or "")
+            if not ent or not os.path.isfile(ent.get("path", "")):
+                return self._send(404, {"ok": False, "error": "no such file"})
+            return self._send(200, {"ok": clip_files(ent["path"]), "name": ent.get("name")})
         if u.path == "/api/positions":
             b = self._body()
             if not isinstance(b.get("id"), str) or not isinstance(b.get("pos"), (int, float)):

@@ -1,4 +1,5 @@
-' Мережевий плеєр — прихований запуск сервера (для автозавантаження)
+' MediaNetPlayer - hidden server start (autostart / desktop shortcut)
+' interpreter found generically: Windows 'py' launcher (any Python 3.9+); server is stdlib-only
 Set sh = CreateObject("WScript.Shell")
 sh.CurrentDirectory = "D:\GEN\MediaNetPlayer"
-sh.Run """D:\GEN\Tools\tools\python-3.14.9+20261021-win32-x64\python.exe"" server.py", 0, False
+sh.Run "py -3 server.py", 0, False
