@@ -69,6 +69,6 @@ share sheet)** — браузер не перелічує додатки вру�
 - E5.2 ↗/⤓ веб-частина — ✅ ЗРОБЛЕНО + ПЕРЕВІРЕНО живими CDP-кліками: фото ↗ іде файлом (canShare(files)=true — на телефоні/Edge відкриється системний шот), ↗ у плеєрі відео є, ⤓ завантажує копію (viewer не зникає), фолбек = копіювання + toast.copied. `/p/f429899ff2f060b6` → плеєр одразу з тим самим файлом (src=/video/f429…). ⚠ Не перевірено на РЕАЛЬНОМУ телефоні (system sheet) — чекає тесту User.
 - E5.3 ярлики керування сервером — ✅ ЗРОБЛЕНО + ПЕРЕВІРЕНО: start→already/ok, stop→ok, restart→ok (HTTP 200, один слухач), діалог vbs показується. **Знайдений і виправлений баг**: два сервери мовчки тримали порт 8090 (SO_REUSEADDR до bind) → `allow_reuse_address=False` ДО bind; stop убиває всі PID на порту. Коміт `f699978`.
 - E5.4 i18n — ✅ паритет uk/en для нових ключів (pv.fs, pv.cover, btn.share, btn.save, toast.saving — усі в обох мовах; 92/91 = структурний false-positive).
-- E5.2 APK-місток (Kotlin NetPlayer: shareText/shareFile/saveFile + FileProvider, core-ktx) — ✅ ЗРОБЛЕНО, ⏳ чекає збірки 0.3-E4 і тесту на емуляторі.
-- APK 0.3-E4 (versionCode 5) — ⏳ в роботі.
-- Тест на телефоні Samsung — ❌ не робився (потрібен User).
+- E5.2 APK-місток (Kotlin NetPlayer: shareText/shareFile/saveFile + FileProvider, core-ktx) — ✅ ЗРОБЛЕНО + ПЕРЕВІРЕНО на емуляторі api34: у WebView `NetPlayer.{shareText,shareFile,saveFile}` існують; ↗ відео → «Sharing text» із лінком `/p/f429…` (PASS vision); ↗ фото → «Sharing image» із цілями Drive/Print/Messages/Nearby (PASS vision); ⤓ → `bridge_save_test.jpg` (330 КБ) у `/sdcard/Download/` (PASS ls). Коміт `428e3f7`.
+- APK 0.3-E4 (versionCode 5) — ✅ ЗІБРАНО: `D:\GEN\MediaNetPlayer\netplayer-0.3-E4-debug.apk` (2,17 МБ), дим-тест на емуляторі пройдено (UI + джерела + лічильники).
+- Тест на телефоні Samsung — ❌ не робився (потрібен User; APK чекає).
